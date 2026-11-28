@@ -1085,6 +1085,90 @@ body.idle .player-pin {
   display: none;
 }
 
+.player-volume-pop {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* As an icon: the speaker sits next to the buttons, the slider opens above it on hover or keyboard focus.
+   Keyboard focus only counts when visible, so a clicked speaker does not keep it open. It closes with a short delay,
+   so a mouse that slips off briefly does not close it. */
+#player.volume-icon .player-volume-row {
+  position: relative;
+  margin: 0;
+}
+
+#player.volume-icon .player-mute {
+  width: 34px;
+  height: 34px;
+  padding: 9px;
+  opacity: 1;
+}
+
+#player.volume-icon .player-volume-pop {
+  position: absolute;
+  z-index: 1;
+  right: 50%;
+  bottom: calc(100% + 6px);
+  flex-direction: column-reverse;
+  gap: 6px;
+  width: 44px;
+  padding: 10px 0 8px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 14px;
+  background: rgb(20 16 40 / 88%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+  transform: translateX(50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s 0.25s, visibility 0s 0.4s;
+}
+
+/* Upright slider: loud at the top. */
+#player.volume-icon .player-volume {
+  flex: none;
+  width: 4px;
+  height: 110px;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+#player.volume-icon .player-volume-value {
+  min-width: 0;
+  font-size: 10px;
+  text-align: center;
+}
+
+/* Invisible bridge over the gap between speaker and slider, so the mouse can cross it. */
+#player.volume-icon .player-volume-pop::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 8px;
+  content: '';
+}
+
+#player.at-top.volume-icon .player-volume-pop {
+  top: calc(100% + 6px);
+  flex-direction: column;
+  bottom: auto;
+}
+
+#player.at-top.volume-icon .player-volume-pop::after {
+  top: auto;
+  bottom: 100%;
+}
+
+#player.volume-icon .player-volume-row:is(:hover, :has(:focus-visible)) .player-volume-pop {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.15s, visibility 0s;
+}
+
 .player-volume {
   flex: 1;
   min-width: 0;
