@@ -113,6 +113,9 @@ export default {
       left: 'Links',
       right: 'Rechts',
       center: 'Mitte',
+      volume: 'Lautstärke',
+      volumeIcon: 'Symbol, Regler beim Drüberfahren',
+      volumeBar: 'Leiste',
     },
     neonRing: {
       halo: 'Lichthof',

@@ -18,6 +18,17 @@ export const playerSettings = [
       { value: 'center', label: 'settings.player.center' },
     ],
   },
+  // "icon": only the speaker, the slider opens on hover. "bar": the slider always visible below the title.
+  {
+    id: 'volume',
+    label: 'settings.player.volume',
+    type: 'select',
+    default: 'icon',
+    options: [
+      { value: 'icon', label: 'settings.player.volumeIcon' },
+      { value: 'bar', label: 'settings.player.volumeBar' },
+    ],
+  },
 ];
 
 const PIN_KEY = 'playerPinned';
@@ -163,6 +174,7 @@ export function createPlayer({ root, controller, settings, volume = null, needsS
     root.hidden = !settings.enabled;
     const position = POSITIONS.includes(settings.position) ? settings.position : 'bottom';
     for (const name of POSITIONS) root.classList.toggle(`at-${name}`, name === position);
+    applyVolumeStyle();
     clearInterval(pollTimer);
     // Hidden, the player keeps polling only while someone needs the state (the visconf editor).
     pollTimer = setInterval(() => {
@@ -188,6 +200,15 @@ export function createPlayer({ root, controller, settings, volume = null, needsS
   const volumeInput = root.querySelector('.player-volume');
   const volumeValue = root.querySelector('.player-volume-value');
   const muteButton = root.querySelector('.player-mute');
+  const controls = root.querySelector('.player-controls');
+  const main = root.querySelector('.player-main');
+  // As an icon, the speaker sits next to the buttons; as a bar, the row stays below the title.
+  function applyVolumeStyle() {
+    const asIcon = settings.volume !== 'bar';
+    root.classList.toggle('volume-icon', asIcon);
+    if (asIcon && volumeRow.parentElement !== controls) controls.append(volumeRow);
+    else if (!asIcon && volumeRow.parentElement !== main) main.append(volumeRow);
+  }
   let beforeMute = 100;
   function showVolume(percent) {
     volumeInput.value = String(percent);
@@ -205,6 +226,16 @@ export function createPlayer({ root, controller, settings, volume = null, needsS
       if (current > 0) beforeMute = current;
       volume.set(current > 0 ? 0 : beforeMute || 100);
     });
+    // The mouse wheel over the speaker or the slider changes the volume in steps of 5.
+    volumeRow.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        const step = event.deltaY < 0 ? 5 : -5;
+        volume.set(Math.min(100, Math.max(0, volume.get() + step)));
+      },
+      { passive: false },
+    );
     // Arrow keys on the slider change the volume, not the preset.
     volumeInput.addEventListener('keydown', (event) => event.stopPropagation());
     onLanguageChange(() => showVolume(volume.get()));

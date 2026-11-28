@@ -113,6 +113,9 @@ export default {
       left: 'Left',
       right: 'Right',
       center: 'Centre',
+      volume: 'Volume',
+      volumeIcon: 'Icon, slider on hover',
+      volumeBar: 'Bar',
     },
     neonRing: {
       halo: 'Halo',

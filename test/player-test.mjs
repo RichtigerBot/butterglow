@@ -273,6 +273,51 @@ try {
     input.dispatchEvent(new Event('input'));
   });
 
+  // Volume as an icon (default): only the speaker next to the buttons, the slider opens on hover. "Bar" puts the row
+  // back below the title.
+  const volumeLook = () =>
+    page.evaluate(() => {
+      const pop = document.querySelector('.player-volume-pop');
+      return {
+        inControls: Boolean(document.querySelector('.player-controls .player-volume-row')),
+        visible: getComputedStyle(pop).visibility === 'visible' && Number(getComputedStyle(pop).opacity) > 0.9,
+      };
+    });
+  await page.mouse.move(640, 300);
+  await sleep(600);
+  const iconClosed = await volumeLook();
+  const mute = await page.$('.player-mute');
+  const muteBox = await mute.boundingBox();
+  await page.mouse.move(muteBox.x + muteBox.width / 2, muteBox.y + muteBox.height / 2);
+  await sleep(400);
+  const iconOpen = await volumeLook();
+  await page.mouse.wheel({ deltaY: 100 });
+  await sleep(300);
+  const afterWheel = await page.$eval('.player-volume', (input) => Number(input.value));
+  await page.screenshot({ path: 'test-output/player-volume-icon.png' });
+  await page.mouse.move(640, 300);
+  await sleep(800);
+  const iconClosedAgain = await volumeLook();
+  const setVolumeLook = (value) =>
+    page.$eval('[data-setting="player.volume"] select', (select, value) => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, value);
+  await setVolumeLook('bar');
+  await sleep(300);
+  const bar = await volumeLook();
+  await page.screenshot({ path: 'test-output/player-volume-bar.png' });
+  await setVolumeLook('icon');
+  await page.$eval('.player-volume', (input) => {
+    input.value = '100';
+    input.dispatchEvent(new Event('input'));
+  });
+  check(
+    'Volume as an icon opens on hover and closes again, the wheel changes it; as a bar it is always visible',
+    iconClosed.inControls && !iconClosed.visible && iconOpen.visible && afterWheel === 95 && !iconClosedAgain.visible && !bar.inControls && bar.visible,
+    JSON.stringify({ iconClosed, iconOpen, afterWheel, iconClosedAgain, bar }),
+  );
+
   // Position: bottom centre by default, changeable in the menu and saved.
   const box = () =>
     page.$eval('#player', (player) => {
