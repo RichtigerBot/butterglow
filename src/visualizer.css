@@ -36,12 +36,24 @@ body,
   display: none;
 }
 
+/* Clip export: the stage becomes the clip's frame (position and size set in visualizer.js), the rest of the window
+   turns black. The thin line around it is not part of the clip. */
+html:has(body.clip-framed),
+body.clip-framed {
+  background: #000;
+}
+
+body.clip-framed #stage {
+  position: absolute;
+  outline: 1px solid rgb(255 255 255 / 22%);
+}
+
 /* Alt: hide all menus until Alt or Escape brings them back. The mouse does not show them again. */
 body.menus-hidden {
   cursor: none;
 }
 
-body.menus-hidden :is(#hud, #debug, #player, #preset-browser, .preset-editor, #equalizer, #visconf, #visconf-badge, #status) {
+body.menus-hidden :is(#hud, #debug, #player, #preset-browser, .preset-editor, #equalizer, #visconf, #visconf-badge, #clip, #clip-badge, #status) {
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
@@ -2453,4 +2465,194 @@ body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
   #visconf .vc-tile-rename {
     opacity: 1;
   }
+}
+
+/* Clip export panel (R key), top left, beside the frame. */
+#clip {
+  position: fixed;
+  z-index: 4;
+  top: 24px;
+  left: 24px;
+  display: grid;
+  gap: 12px;
+  width: min(320px, calc(100vw - 48px));
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 14px;
+  color: #fff;
+  font-size: 13px;
+  background: rgb(5 3 15 / 78%);
+  backdrop-filter: blur(12px);
+}
+
+#clip[hidden],
+#clip-badge[hidden],
+.clip-message[hidden] {
+  display: none;
+}
+
+#clip header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#clip h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.clip-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.clip-close:hover {
+  background: rgb(255 255 255 / 12%);
+}
+
+.clip-formats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.clip-format {
+  padding: 8px 0;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 8px;
+  color: #fff;
+  font: 600 13px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: rgb(255 255 255 / 6%);
+  cursor: pointer;
+}
+
+.clip-format:hover:not(:disabled) {
+  background: rgb(255 255 255 / 14%);
+}
+
+.clip-format.selected {
+  border-color: #4fd8ff;
+  color: #05030f;
+  background: #4fd8ff;
+}
+
+.clip-format:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.clip-fields {
+  display: grid;
+  gap: 8px;
+}
+
+.clip-field {
+  display: grid;
+  grid-template-columns: 1fr 150px;
+  align-items: center;
+  gap: 10px;
+}
+
+.clip-field select {
+  padding: 4px 6px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 6px;
+  color: #fff;
+  font: inherit;
+  background: rgb(255 255 255 / 8%);
+}
+
+.clip-field select option {
+  color: #fff;
+  background: #1a1630;
+}
+
+.clip-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.clip-record {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 999px;
+  color: #fff;
+  font: 600 13px system-ui, sans-serif;
+  background: rgb(255 255 255 / 10%);
+  cursor: pointer;
+}
+
+.clip-record:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.clip-record.is-recording {
+  border-color: rgb(255 77 97 / 60%);
+  background: rgb(255 77 97 / 22%);
+}
+
+.clip-progress {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.clip-hint,
+.clip-message {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.7;
+}
+
+.clip-message {
+  opacity: 0.95;
+  overflow-wrap: anywhere;
+}
+
+#clip :is(button, select):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* While the panel is closed and a clip is recording: a reminder top left, a click opens the panel again. */
+#clip-badge {
+  position: fixed;
+  z-index: 5;
+  top: 16px;
+  left: 16px;
+  padding: 6px 14px;
+  border: 1px solid rgb(255 77 97 / 45%);
+  border-radius: 999px;
+  color: #fff;
+  font: 500 13px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: rgb(10 10 20 / 72%);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+
+#clip-badge::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  content: '';
+  background: rgb(255 70 90);
+  animation: visconf-badge-pulse 1.2s ease-in-out infinite;
 }

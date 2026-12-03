@@ -60,6 +60,7 @@
         <span><kbd data-i18n="keys.spaceKey">Space</kbd><span data-i18n="keys.play">Play</span></span>
         <span><kbd>E</kbd><span data-i18n="keys.equalizer">Equalizer</span></span>
         <span><kbd>T</kbd><span data-i18n="keys.visconf">Visconf</span></span>
+        <span><kbd>R</kbd><span data-i18n="keys.clip">Clip</span></span>
         <span><kbd>F</kbd><span data-i18n="keys.fullscreen">Full screen</span></span>
         <span><kbd>D</kbd><span data-i18n="keys.debug">Debug</span></span>
         <span><kbd>Alt</kbd><span data-i18n="keys.hide">Hide</span></span>
@@ -254,6 +255,37 @@
         <div class="vc-picker-grid"></div>
       </div>
     </section>
+
+    <section id="clip" aria-label="Clip export" data-i18n-aria-label="clip.label" hidden>
+      <header>
+        <h2 data-i18n="clip.title">Clip export</h2>
+        <button class="clip-close" type="button" aria-label="Close" title="Close (R)" data-i18n-aria-label="clip.close" data-i18n-title="clip.closeTitle">×</button>
+      </header>
+      <div class="clip-formats" role="radiogroup" aria-label="Format" data-i18n-aria-label="clip.format"></div>
+      <div class="clip-fields">
+        <label class="clip-field"><span data-i18n="clip.resolution">Resolution</span><select class="clip-size"></select></label>
+        <label class="clip-field"><span data-i18n="clip.fps">Frame rate</span>
+          <select class="clip-fps">
+            <option value="60">60 fps</option>
+            <option value="30">30 fps</option>
+          </select>
+        </label>
+        <label class="clip-field"><span data-i18n="clip.container">File type</span>
+          <select class="clip-container">
+            <option value="mp4">MP4</option>
+            <option value="webm">WebM</option>
+          </select>
+        </label>
+      </div>
+      <div class="clip-actions">
+        <button class="clip-record" type="button"></button>
+        <span class="clip-progress" aria-live="polite"></span>
+      </div>
+      <p class="clip-hint" data-i18n="clip.hint">The frame shows what ends up in the clip. Recorded are the picture without menus and the sound after the equalizer, regardless of the volume.</p>
+      <p class="clip-message" hidden></p>
+    </section>
+
+    <button id="clip-badge" type="button" hidden title="Clip is recording: open the clip export (R)" data-i18n-title="clip.badgeTitle"></button>
 
     <button id="visconf-badge" type="button" hidden title="Open the visconf editor (T)" data-i18n-title="visconf.badgeTitle"></button>
     <button id="status" hidden></button>

@@ -1586,6 +1586,116 @@ try {
     await sizePage.close();
   }
 
+  // Clip export (R): the frame in the clip's aspect ratio, drawing at the clip's resolution, and a real video file
+  // with picture and sound. Downloads are caught instead of saved.
+  {
+    const clipPage = await browser.newPage();
+    const clipErrors = [];
+    clipPage.on('pageerror', (error) => clipErrors.push(error.message));
+    await clipPage.setViewport({ width: 1280, height: 720 });
+    await clipPage.goto(`${baseUrl}?demo=1`);
+    await clipPage.waitForFunction(() => document.getElementById('hud-title').textContent === 'Milkdrop', { timeout: 60000 });
+    await clipPage.evaluate(() => {
+      window.clipDownloads = [];
+      HTMLAnchorElement.prototype.click = function () {
+        window.clipDownloads.push({ name: this.download, href: this.href });
+      };
+    });
+    const stageBox = () =>
+      clipPage.evaluate(() => {
+        const rect = document.getElementById('stage').getBoundingClientRect();
+        const canvas = app.active.canvas;
+        return { left: Math.round(rect.left), width: Math.round(rect.width), height: Math.round(rect.height), canvas: [canvas.width, canvas.height] };
+      });
+    const fullStage = await stageBox();
+    await clipPage.keyboard.press('r');
+    await sleep(300);
+    const framed = await stageBox();
+    check(
+      'Key R opens the clip export and frames the stage in 9:16',
+      fullStage.width === 1280 && framed.width === 405 && framed.height === 720 && framed.left === 437 && (await clipPage.$eval('#clip', (panel) => !panel.hidden)),
+      JSON.stringify({ fullStage, framed }),
+    );
+    await clipPage.$eval('#clip .clip-size', (select) => {
+      select.value = '1080x1920';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await clipPage.$eval('#clip .clip-fps', (select) => {
+      select.value = '30';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await clipPage.click('#clip .clip-record');
+    await sleep(500);
+    const whileRecording = await stageBox();
+    // Not black: the mean brightness of the picture that goes into the clip (the decoded video cannot be read in
+    // headless Chrome).
+    whileRecording.brightness = await clipPage.evaluate(() => {
+      const probe = Object.assign(document.createElement('canvas'), { width: 54, height: 96 }).getContext('2d', { willReadFrequently: true });
+      probe.drawImage(app.clipRecorder.canvas, 0, 0, 54, 96);
+      const pixels = probe.getImageData(0, 0, 54, 96).data;
+      let sum = 0;
+      for (let i = 0; i < pixels.length; i += 4) sum += (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
+      return Math.round(sum / (pixels.length / 4));
+    });
+    await clipPage.screenshot({ path: 'test-output/clip-recording.png' });
+    await sleep(3000);
+    await clipPage.click('#clip .clip-record');
+    await clipPage.waitForFunction(() => window.clipDownloads.length === 1, { timeout: 15000 });
+    const clip = await clipPage.evaluate(async () => {
+      const [download] = window.clipDownloads;
+      const blob = await (await fetch(download.href)).blob();
+      const video = Object.assign(document.createElement('video'), { muted: true, src: download.href });
+      await new Promise((done, fail) => {
+        video.onloadedmetadata = done;
+        video.onerror = () => fail(new Error('video does not load'));
+      });
+      let peak = 0;
+      try {
+        const audio = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(await blob.arrayBuffer());
+        for (const value of audio.getChannelData(0)) peak = Math.max(peak, Math.abs(value));
+      } catch (error) {
+        peak = `decode: ${error.message}`;
+      }
+      return { name: download.name, type: blob.type, bytes: blob.size, width: video.videoWidth, height: video.videoHeight, peak, lastClip: app.clipPanel.lastClip };
+    });
+    check(
+      'While recording, the visualizer draws at exactly the clip resolution, and the clip picture is not black',
+      whileRecording.canvas.join() === '1080,1920' && whileRecording.brightness > 5,
+      JSON.stringify(whileRecording),
+    );
+    check(
+      'The clip is an MP4 at 1080x1920 with sound, named after the song',
+      clip.type === 'video/mp4' && clip.width === 1080 && clip.height === 1920 && clip.bytes > 50000 && clip.peak > 0.01 && clip.lastClip.frames > 20 && /^ButterGlow_Demo-Beat_\d{4}-\d\d-\d\d_\d\d-\d\d_1080x1920\.mp4$/.test(clip.name),
+      JSON.stringify(clip),
+    );
+    const afterRecording = await stageBox();
+    check('After recording, the visualizer draws at normal resolution again', afterRecording.canvas.join() !== '1080,1920', JSON.stringify(afterRecording));
+    // Closing the panel during a recording keeps it running and shows the badge.
+    await clipPage.click('#clip .clip-format[data-format="16:9"]');
+    await clipPage.click('#clip .clip-record');
+    await sleep(800);
+    await clipPage.keyboard.press('r');
+    await sleep(300);
+    const closedWhileRecording = await clipPage.evaluate(() => ({
+      recording: app.clipRecorder.recording,
+      badge: !document.getElementById('clip-badge').hidden,
+      canvas: [app.active.canvas.width, app.active.canvas.height],
+    }));
+    await clipPage.evaluate(() => app.clipPanel.stop());
+    await clipPage.waitForFunction(() => window.clipDownloads.length === 2, { timeout: 15000 });
+    await sleep(300);
+    const closedAfter = await stageBox();
+    const secondName = await clipPage.evaluate(() => window.clipDownloads[1].name);
+    check(
+      'Closing the panel keeps recording with a badge; afterwards the stage fills the window again',
+      closedWhileRecording.recording && closedWhileRecording.badge && closedWhileRecording.canvas.join() === '2560,1440' && closedAfter.width === 1280 && secondName.endsWith('_2560x1440.mp4'),
+      JSON.stringify({ closedWhileRecording, closedAfter, secondName }),
+    );
+    check('No errors with the clip export', clipErrors.length === 0, clipErrors.slice(0, 3).join(' | '));
+    await clipPage.evaluate(() => chrome.storage.local.remove('clipExport'));
+    await clipPage.close();
+  }
+
   // Equalizer: UI, effect on the sound and persistent storage.
   await page.keyboard.press('e');
   check('Key E opens the equalizer', await page.$eval('#equalizer', (panel) => !panel.hidden));
