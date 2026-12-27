@@ -14,6 +14,8 @@ import { createPresetBrowser } from './ui/preset-browser.js';
 import { createPresetEditor } from './ui/preset-editor.js';
 import { createSidePanels } from './ui/side-panels.js';
 import { createVisconfPanel } from './ui/visconf-panel.js';
+import { createClipPanel } from './ui/clip-panel.js';
+import { createClipRecorder, fitFrame } from './clip/clip-export.js';
 import { createNicknames } from './ui/preset-previews.js';
 import { PresetLibrary } from './ui/preset-library.js';
 import { createQuality, qualitySettings } from './ui/quality.js';
@@ -42,6 +44,7 @@ const hudLights = {
 };
 
 const engine = new AudioEngine();
+const clipRecorder = createClipRecorder({ stage, engine });
 const instances = new Map();
 let activeIndex = -1;
 let active = null;
@@ -58,6 +61,7 @@ let presetBrowser = null;
 let presetEditor = null;
 let presetReference = null;
 let visconfPanel = null;
+let clipPanel = null;
 const nicknames = createNicknames();
 nicknames.onChange(() => updateHud());
 let sidePanels = null;
@@ -89,10 +93,24 @@ function updateHud() {
 }
 
 // The quality level lowers the resolution of all pictures. The window scales them back up to full size.
+// While a clip is recording, the pictures are drawn at exactly the clip's resolution, whatever the quality level.
 function resizeActive() {
-  const pixelRatio = window.devicePixelRatio * (quality?.scale ?? 1);
+  const clipSize = clipRecorder.size;
+  const pixelRatio = clipSize ? clipSize.width / stage.clientWidth : window.devicePixelRatio * (quality?.scale ?? 1);
   active?.resize(stage.clientWidth, stage.clientHeight, pixelRatio);
   water?.resize(stage.clientWidth, stage.clientHeight, pixelRatio);
+}
+
+// Clip export: while its panel is open or a clip is recording, the stage becomes the clip's frame, centred in the window.
+function layoutStage() {
+  const framed = Boolean(clipPanel?.framed);
+  document.body.classList.toggle('clip-framed', framed);
+  if (framed) {
+    const { width, height } = clipPanel.options;
+    const box = fitFrame(window.innerWidth, window.innerHeight, width, height);
+    Object.assign(stage.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  } else for (const property of ['left', 'top', 'width', 'height']) stage.style.removeProperty(property);
+  resizeActive();
 }
 
 // `durationMs`: own cross-fade, otherwise the one from Display → Cross-fade.
@@ -222,6 +240,8 @@ function renderFrame(now) {
   }
   // If the visualizer did not draw this time (Milkdrop at 60 frames/s on a fast monitor), the water keeps its picture.
   if (active && !waterPaused) water?.render(frame, mixed ?? (active.drewLastFrame === false ? null : active.canvas));
+  // A Milkdrop that did not draw this time has no readable picture; the clip keeps its last one.
+  if (active?.drewLastFrame !== false) clipRecorder.frame();
   equalizer?.render(frame);
   if (frame.section.drop) dropFlashUntil = now + 250;
   if (!document.body.classList.contains('idle') || settingsPanel?.pinned) updateBeatHud(frame.beat, frame.section, now);
@@ -278,6 +298,7 @@ const keyActions = {
   v: () => activate((activeIndex + 1) % visualizers.length),
   e: () => equalizer?.toggle(),
   t: () => visconfPanel?.toggle(),
+  r: () => clipPanel?.toggle(),
   c: () => visconfPanel?.markChange(),
   // Browser, editor and reference stand side by side as far as the window allows (side-panels.js).
   b: () => presetBrowser?.toggle(),
@@ -290,6 +311,7 @@ const keyActions = {
     presetEditor?.close();
     presetReference?.close();
     visconfPanel?.close();
+    clipPanel?.close();
   },
   f: toggleFullscreen,
   ArrowRight: () => active?.nextPreset?.(),
@@ -356,7 +378,7 @@ let idleTimer;
 function wake() {
   document.body.classList.remove('idle');
   clearTimeout(idleTimer);
-  if (equalizer?.open || presetBrowser?.open || presetEditor?.open || presetReference?.open || visconfPanel?.open) return;
+  if (equalizer?.open || presetBrowser?.open || presetEditor?.open || presetReference?.open || visconfPanel?.open || clipPanel?.open) return;
   idleTimer = setTimeout(goIdle, HUD_IDLE_MS);
 }
 // An open dropdown would otherwise be left standing alone when the menu hides. So while a select has
@@ -375,7 +397,7 @@ window.addEventListener('change', (event) => {
 });
 
 new ResizeObserver(resizeActive).observe(stage);
-window.addEventListener('resize', resizeActive); // Also when moving to a monitor with a different scaling.
+window.addEventListener('resize', layoutStage); // Also when moving to a monitor with a different scaling.
 
 // The tab is muted while being captured. A suspended AudioContext would mean silence, so ask for a click.
 function ensureAudioRunning() {
@@ -562,6 +584,18 @@ async function start() {
     onChange: wake,
   });
 
+  clipPanel = createClipPanel({
+    root: document.getElementById('clip'),
+    badge: document.getElementById('clip-badge'),
+    recorder: clipRecorder,
+    getSong: () => {
+      const state = player.state;
+      return state && !state.unavailable ? { artist: state.artist, title: state.title } : null;
+    },
+    onFrameChange: layoutStage,
+    onChange: wake,
+  });
+
   // The water is a bonus: if WebGL 2 is missing, the rest keeps running without it.
   try {
     waterSettingsLive = settingsPanel.settingsFor('water', waterSettings);
@@ -634,6 +668,10 @@ globalThis.app = {
   get visconfPanel() {
     return visconfPanel;
   },
+  get clipPanel() {
+    return clipPanel;
+  },
+  clipRecorder,
   get equalizer() {
     return equalizer;
   },

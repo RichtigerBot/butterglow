@@ -39,7 +39,7 @@ export function songOf({ title, artist, duration } = {}) {
 }
 
 // One part of a file name: no characters that a system forbids (/ \ : * ? " < > |), no spaces, short enough.
-function fileNamePart(value) {
+export function fileNamePart(value) {
   return text(value)
     .normalize('NFC')
     .replace(/[\\/:*?"<>|_\u0000-\u001f]+/g, ' ')

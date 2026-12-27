@@ -17,6 +17,8 @@ with a 10-band equalizer you can actually hear.
 - **Preset editor** – edit Milkdrop presets live next to the running visualizer, with syntax help and error
   messages, and save them as `.milk` files that MilkDrop 3 and projectM can read as well.
 - **Media player** – play, pause and skip the tab you are listening to without leaving the visualizer.
+- **Clip export** – record the visualizer with the sound as a video, in 9:16, 16:9, 1:1 or 4:5 up to 4K, as MP4
+  or WebM.
 - **Quality levels** – runs on weaker graphics cards, with a debug view for frame times.
 
 The user interface is available in English and German. It follows the browser language; you can change it in the menu
@@ -72,6 +74,7 @@ silent tab and shows a hint.
 | `N` | Second preset for reference |
 | `Space` | Play / pause |
 | `E` | Equalizer |
+| `R` | Clip export |
 | `F` | Full screen |
 | `D` | Debug view |
 | `Alt` | Hide the overlay |
