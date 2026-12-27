@@ -17,7 +17,7 @@ function element(tag, className, text) {
 export function createPresetBrowser({ hud, library, customPresets, nicknames = null, getVisualizer, onChange }) {
   const row = hud.querySelector('#hud-preset');
   const favoriteButton = row.querySelector('#hud-favorite');
-  const browseButton = row.querySelector('#hud-browse');
+  const browseButton = hud.querySelector('#hud-browse');
   const panel = document.getElementById('preset-browser');
   const collectionSelect = panel.querySelector('#pb-collection');
   const search = panel.querySelector('#pb-search');

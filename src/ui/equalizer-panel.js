@@ -193,6 +193,11 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
       root.hidden = !root.hidden;
       onVisibilityChange();
     },
+    close() {
+      if (root.hidden) return;
+      root.hidden = true;
+      onVisibilityChange();
+    },
     render({ frequency }) {
       if (root.hidden) return;
       const ratio = window.devicePixelRatio;

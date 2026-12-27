@@ -85,6 +85,31 @@ function showStatus(message, { onClick } = {}) {
   status.onclick = onClick ?? null;
 }
 
+// Dock: the tool buttons do what their keys do, and show which panels are open.
+const dock = document.getElementById('dock');
+const dockButtons = { 'dock-equalizer': 'e', 'dock-clip': 'r', 'dock-visconf': 't', 'dock-editor': 'm', 'dock-fullscreen': 'f' };
+for (const [id, key] of Object.entries(dockButtons)) {
+  document.getElementById(id).addEventListener('click', () => {
+    keyActions[key]();
+    updateHud();
+    wake();
+  });
+}
+function refreshDock() {
+  const open = { 'dock-equalizer': equalizer?.open, 'dock-clip': clipPanel?.open, 'dock-visconf': visconfPanel?.open, 'dock-editor': presetEditor?.open };
+  for (const [id, isOpen] of Object.entries(open)) document.getElementById(id).setAttribute('aria-pressed', String(Boolean(isOpen)));
+}
+// Panels keep clear of the dock: its height (plus gaps) is available as --dock-bottom or --dock-top.
+function measureDock() {
+  const space = dock.offsetHeight ? `${dock.offsetHeight + 32}px` : '24px';
+  const atTop = dock.classList.contains('at-top');
+  document.documentElement.style.setProperty('--dock-bottom', atTop ? '24px' : space);
+  document.documentElement.style.setProperty('--dock-top', atTop ? space : '24px');
+  sidePanels?.layout();
+}
+new ResizeObserver(measureDock).observe(dock);
+new MutationObserver(measureDock).observe(dock, { attributes: true, attributeFilter: ['class'] });
+
 function updateHud() {
   hudTitle.textContent = visualizers[activeIndex]?.name ?? '';
   hudSubtitle.textContent = active?.presetName ? nicknames.display(active.presetName) : '';
@@ -92,6 +117,7 @@ function updateHud() {
   presetBrowser?.update();
   presetEditor?.update();
   presetReference?.update();
+  refreshDock();
 }
 
 // The quality level lowers the resolution of all pictures. The window scales them back up to full size.
@@ -309,6 +335,7 @@ const keyActions = {
   ' ': () => player?.toggle(),
   d: () => debug?.toggle(),
   ',': () => settingsPanel?.toggle(),
+  '?': () => settingsPanel?.toggleKeys(),
   Escape: () => {
     settingsPanel?.close();
     presetBrowser?.close();
@@ -502,6 +529,7 @@ async function start() {
   editorRoot.after(referenceRoot);
   const panelChanged = () => {
     sidePanels?.layout();
+    refreshDock();
     wake();
   };
   presetEditor = createPresetEditor({
@@ -521,7 +549,6 @@ async function start() {
   const browserPanel = panelOf(document.getElementById('preset-browser'), presetBrowser);
   const editorPanel = panelOf(editorRoot, presetEditor);
   const referencePanel = panelOf(referenceRoot, presetReference);
-  sidePanels = createSidePanels({ panels: [editorPanel, referencePanel, browserPanel], closeOrder: [browserPanel, referencePanel, editorPanel] });
 
   settingsPanel = await createSettingsPanel({
     hud: document.getElementById('hud'),
@@ -539,6 +566,10 @@ async function start() {
     ],
     onSelectVisualizer: (index) => activate(index),
     onPinChange: wake,
+    onOpenChange: () => {
+      sidePanels?.layout();
+      refreshDock();
+    },
     backup: backupActions(),
   });
   reportRestoredBackup();
@@ -602,7 +633,10 @@ async function start() {
       return state && !state.unavailable ? { artist: state.artist, title: state.title } : null;
     },
     onFrameChange: layoutStage,
-    onChange: wake,
+    onChange: () => {
+      refreshDock();
+      wake();
+    },
   });
 
   // The water is a bonus: if WebGL 2 is missing, the rest keeps running without it.
@@ -624,9 +658,23 @@ async function start() {
   equalizer = await createEqualizerPanel({
     root: document.getElementById('equalizer'),
     engine,
-    onVisibilityChange: wake,
+    onVisibilityChange: () => {
+      sidePanels?.layout();
+      refreshDock();
+      wake();
+    },
   });
   document.getElementById('eq-close').addEventListener('click', () => equalizer.toggle());
+
+  // Settings, equalizer, editor, reference and preset browser stand side by side on the right, from right to left.
+  const settingsSheet = { element: document.getElementById('hud-menu'), isOpen: () => settingsPanel.open, close: () => settingsPanel.close() };
+  const equalizerSheet = panelOf(document.getElementById('equalizer'), equalizer);
+  sidePanels = createSidePanels({
+    panels: [settingsSheet, equalizerSheet, editorPanel, referencePanel, browserPanel],
+    closeOrder: [browserPanel, referencePanel, editorPanel, equalizerSheet, settingsSheet],
+  });
+  sidePanels.layout();
+  refreshDock();
 
   ensureAudioRunning();
   wake();

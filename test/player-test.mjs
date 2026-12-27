@@ -314,71 +314,57 @@ try {
     JSON.stringify({ iconClosed, iconOpen, afterWheel, iconClosedAgain, bar }),
   );
 
-  // Position: bottom centre by default, changeable in the menu and saved.
+  // Position: the player is part of the dock, at the bottom centre by default or at the top, chosen in the menu.
   const box = () =>
-    page.$eval('#player', (player) => {
-      const rect = player.getBoundingClientRect();
+    page.$eval('#dock', (dock) => {
+      const rect = dock.getBoundingClientRect();
       return { left: Math.round(rect.left), right: Math.round(innerWidth - rect.right), top: Math.round(rect.top), bottom: Math.round(innerHeight - rect.bottom) };
     });
-  // At 1280 px width, bottom centre would be too tight next to the overlay; there the player moves to the bottom right.
+  const centred = (place) => Math.abs(place.left - place.right) <= 1;
   const narrow = await box();
-  check('Bottom on a narrow screen: bottom right, without covering the overlay', narrow.bottom === 24 && narrow.right === 24, JSON.stringify(narrow));
+  check('Dock at the bottom centre, player inside it', narrow.bottom === 16 && centred(narrow) && (await page.$eval('#player', (player) => player.parentElement.id)) === 'dock', JSON.stringify(narrow));
   await page.screenshot({ path: 'test-output/player-bottom-narrow.png' });
   await page.setViewport({ width: 1920, height: 1080 });
   await sleep(300);
   const bottom = await box();
-  check('Bottom on a wide screen: centred', bottom.bottom === 24 && Math.abs(bottom.left - bottom.right) <= 1, JSON.stringify(bottom));
+  check('Dock centred on a wide screen as well', bottom.bottom === 16 && centred(bottom), JSON.stringify(bottom));
   await page.screenshot({ path: 'test-output/player-bottom.png' });
   await page.setViewport({ width: 1280, height: 720 });
   await sleep(300);
   await page.click('#hud-menu-toggle');
-  const select = await page.$$eval('#hud-menu select', (selects) =>
-    selects.findIndex((element) => [...element.options].some((option) => option.value === 'right')),
-  );
-  const selects = await page.$$('#hud-menu select');
-  await selects[select].select('right');
+  await page.click('.settings-tab[data-tab="player"]');
+  const positions = await page.$$eval('[data-setting="player.position"] button', (buttons) => buttons.map((button) => button.dataset.value));
+  await page.click('[data-setting="player.position"] button[data-value="top"]');
   await sleep(300);
-  const right = await box();
-  check('Position right from the menu', right.right === 24 && Math.abs(right.top - right.bottom) <= 1, JSON.stringify(right));
-  for (const name of ['top', 'left', 'center']) {
-    await selects[select].select(name);
-    await sleep(200);
-    await page.screenshot({ path: `test-output/player-${name}.png` });
-  }
-  const center = await box();
-  check('Position centre', Math.abs(center.left - center.right) <= 1 && Math.abs(center.top - center.bottom) <= 1, JSON.stringify(center));
-  await selects[select].select('bottom');
+  const top = await box();
+  const sheetTop = await page.$eval('#hud-menu', (sheet) => Math.round(sheet.getBoundingClientRect().top));
+  check('Position top moves the whole dock up; panels keep clear of it', positions.join() === 'bottom,top' && top.top === 16 && centred(top) && sheetTop > 60, JSON.stringify({ positions, top, sheetTop }));
+  await page.screenshot({ path: 'test-output/player-top.png' });
+  await page.click('[data-setting="player.position"] button[data-value="bottom"]');
   await page.click('#hud-menu-toggle');
 
-  // Without mouse movement the player disappears. It has its own pin, independent of the menu pin.
+  // Without mouse movement the dock with the player disappears. The pin keeps it, only its tool buttons go.
   const idleState = () =>
     page.evaluate(() => ({
       player: getComputedStyle(document.getElementById('player')).opacity,
-      hud: getComputedStyle(document.getElementById('hud')).opacity,
-      playerPinned: document.getElementById('player').classList.contains('pinned'),
+      dock: getComputedStyle(document.getElementById('dock')).opacity,
+      tools: getComputedStyle(document.querySelector('.dock-tools')).display,
       hudPinned: document.getElementById('hud').classList.contains('pinned'),
       idle: document.body.classList.contains('idle'),
     }));
   await page.mouse.move(640, 320);
   await sleep(3800);
-  check('Player disappears without mouse movement', (await idleState()).player === '0');
+  const unpinned = await idleState();
+  check('Dock and player disappear without mouse movement', unpinned.idle && unpinned.player === '0' && unpinned.dock === '0', JSON.stringify(unpinned));
 
   await page.mouse.move(650, 320);
   await page.click('#hud-pin');
   await page.mouse.move(660, 320);
   await sleep(4300);
-  const menuOnly = await idleState();
-  check('The menu pin does not keep the player', menuOnly.hudPinned && menuOnly.idle && menuOnly.player === '0', JSON.stringify(menuOnly));
+  const pinned = await idleState();
+  check('The pin keeps dock and player; the tool buttons disappear', pinned.hudPinned && pinned.idle && pinned.player === '1' && pinned.dock === '1' && pinned.tools === 'none', JSON.stringify(pinned));
   await page.mouse.move(650, 320);
   await page.click('#hud-pin');
-
-  await page.click('.player-pin');
-  await page.mouse.move(660, 320);
-  await sleep(4300);
-  const playerOnly = await idleState();
-  check('Its own pin keeps the player; the menu still disappears', playerOnly.playerPinned && !playerOnly.hudPinned && playerOnly.idle && playerOnly.player === '1' && playerOnly.hud === '0', JSON.stringify(playerOnly));
-  const pinIcon = await page.$eval('.player-pin', (pin) => getComputedStyle(pin).opacity);
-  check('The player pin icon still disappears', pinIcon === '0');
 
   // The tab reports playback, but only silence arrives (music in an app, copy protection). Volume 0 produces exactly that.
   await music.evaluate(async () => {
@@ -402,15 +388,6 @@ try {
     !silentHint.hidden && silentHint.text.includes('only silence') && afterSound.hidden,
     JSON.stringify({ silentHint, afterSound }),
   );
-
-  // The stream ID is only valid once, so a new window in demo mode checks whether the pin was saved.
-  const demo = await browser.newPage();
-  await demo.goto(`chrome-extension://${extensionId}/visualizer.html?demo=1`, { timeout: 15000 });
-  const restored = await demo
-    .waitForFunction(() => document.getElementById('player')?.classList.contains('pinned'), { timeout: 10000 })
-    .then(() => true, () => false);
-  check('Player pin survives reloading', restored);
-  await demo.close();
 
   check('No errors in the visualizer', errors.length === 0, errors.slice(0, 3).join(' | '));
 } finally {

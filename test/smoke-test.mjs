@@ -222,7 +222,9 @@ try {
   await page.keyboard.press('b');
   await sleep(450); // It slides in first (0.35 s).
   // The browser always sits at the right edge, however large the collection is.
-  const atRightEdge = (place) => place.right === 24 && place.top === 24 && place.bottom === 24;
+  // Panels on the right keep clear of the dock at the bottom.
+  const dockSpace = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-bottom')));
+  const atRightEdge = (place) => place.right === 24 && place.top === 24 && place.bottom === dockSpace && dockSpace > 60;
   const browser1 = await page.evaluate(() => {
     const box = document.getElementById('preset-browser').getBoundingClientRect();
     return {
@@ -1025,22 +1027,29 @@ try {
   check('With pin the menu stays, only the icon disappears', hud.idle && hud.hudVisible && !hud.pinVisible && hud.menuOpen, JSON.stringify(hud));
   const keysHidden = await page.$eval('#hud-keys', (keys) => getComputedStyle(keys).opacity === '0' && keys.getBoundingClientRect().height < 1);
   check('Key hints disappear like the pin', keysHidden);
+  // Key hints: off by default, the keyboard button (or ?) shows them as a card above the dock.
   await page.mouse.move(600, 250);
+  const keysAtStart = await page.$eval('#hud-keys', (keys) => keys.getBoundingClientRect().height < 1);
   await page.click('#hud-keys-toggle');
   await page.mouse.move(600, 260);
-  const keysOff = await page.$eval('#hud-keys', (keys) => keys.getBoundingClientRect().height < 1 && !document.body.classList.contains('idle'));
+  await sleep(500);
+  const keysOn = await page.$eval('#hud-keys', (keys) => keys.getBoundingClientRect().height > 20 && !document.body.classList.contains('idle'));
   await page.click('#hud-keys-toggle');
   await sleep(500);
-  const keysOn = await page.$eval('#hud-keys', (keys) => keys.getBoundingClientRect().height > 20);
-  check('Button hides and shows the key hints', keysOff && keysOn, JSON.stringify({ keysOff, keysOn }));
-  // Hidden key hints stay hidden after a restart, even if the page is closed right after the click.
+  const keysOff = await page.$eval('#hud-keys', (keys) => keys.getBoundingClientRect().height < 1);
+  await page.keyboard.press('?');
+  await sleep(500);
+  const keysByKey = await page.$eval('#hud-keys', (keys) => keys.getBoundingClientRect().height > 20);
+  await page.keyboard.press('?');
+  check('Key hints are off at first; button and ? show and hide them', keysAtStart && keysOn && keysOff && keysByKey, JSON.stringify({ keysAtStart, keysOn, keysOff, keysByKey }));
+  // Shown key hints stay shown after a restart, even if the page is closed right after the click.
   await page.click('#hud-keys-toggle');
   await page.reload();
   await page.waitForFunction(() => document.getElementById('hud-title').textContent === 'Milkdrop', { timeout: 30000 });
   hud = await hudState();
   check('Pin and menu survive reloading', hud.menuOpen, JSON.stringify(hud));
   const keysAfterRestart = await page.evaluate(() => ({ noKeys: document.getElementById('hud').classList.contains('no-keys'), pressed: document.getElementById('hud-keys-toggle').getAttribute('aria-pressed') }));
-  check('Hidden key hints stay hidden after a restart', keysAfterRestart.noKeys && keysAfterRestart.pressed === 'false', JSON.stringify(keysAfterRestart));
+  check('Shown key hints stay shown after a restart', !keysAfterRestart.noKeys && keysAfterRestart.pressed === 'true', JSON.stringify(keysAfterRestart));
   await page.mouse.move(600, 250);
   await page.click('#hud-keys-toggle');
   await sleep(600);

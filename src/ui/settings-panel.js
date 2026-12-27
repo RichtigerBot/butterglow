@@ -222,7 +222,7 @@ export function applyAccent(color, root = document.documentElement) {
 
 // `backup`: { exportAll(), read(file) → { summary, apply() } } for the backup card; optional.
 // `actions`: extra rows with a button, e.g. { tab: 'sound', card: 'audio', label, hint, button, run }.
-export async function createSettingsPanel({ hud, visualizers, sections, onSelectVisualizer, onPinChange, backup = null, actions = [] }) {
+export async function createSettingsPanel({ hud, visualizers, sections, onSelectVisualizer, onPinChange, onOpenChange = () => {}, backup = null, actions = [] }) {
   const menu = document.getElementById('hud-menu');
   const menuToggle = hud.querySelector('#hud-menu-toggle');
   const pinButton = hud.querySelector('#hud-pin');
@@ -236,7 +236,7 @@ export async function createSettingsPanel({ hud, visualizers, sections, onSelect
   const state = {
     pinned: saved?.pinned === true,
     expanded: saved?.expanded === true,
-    keys: saved?.keys !== false,
+    keys: saved?.keys === true, // key hints above the dock: off until asked for (button or ?)
     tab: TABS.some(({ id }) => id === saved?.tab) ? saved.tab : TABS[0].id,
   };
   let query = '';
@@ -576,13 +576,16 @@ export async function createSettingsPanel({ hud, visualizers, sections, onSelect
     if (!expanded && menu.contains(document.activeElement)) document.activeElement.blur();
     applyState();
     saveNow();
+    onOpenChange();
   }
 
-  keysButton.addEventListener('click', () => {
+  function toggleKeys() {
     state.keys = !state.keys;
     applyState();
     saveNow();
-  });
+  }
+
+  keysButton.addEventListener('click', toggleKeys);
   menuToggle.addEventListener('click', () => setExpanded(!state.expanded));
   menu.querySelector('#settings-close').addEventListener('click', () => setExpanded(false));
   pinButton.addEventListener('click', () => {
@@ -633,6 +636,7 @@ export async function createSettingsPanel({ hud, visualizers, sections, onSelect
     },
     toggle: () => setExpanded(!state.expanded),
     close: () => setExpanded(false),
+    toggleKeys,
     showVisualizer,
   };
 }
