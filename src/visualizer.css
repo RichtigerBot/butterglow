@@ -70,7 +70,7 @@ body.menus-hidden {
   cursor: none;
 }
 
-body.menus-hidden :is(#hud, #hud-menu, #debug, #player, #preset-browser, .preset-editor, #equalizer, #visconf, #visconf-badge, #clip, #clip-badge, #status) {
+body.menus-hidden :is(#dock, #hud, #hud-menu, #debug, #player, #preset-browser, .preset-editor, #equalizer, #visconf, #visconf-badge, #clip, #clip-badge, #status) {
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;

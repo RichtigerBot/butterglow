@@ -600,6 +600,7 @@ try {
     page.evaluate(() => ({
       hidden: app.menusHidden,
       hud: getComputedStyle(document.getElementById('hud')).visibility,
+      dock: getComputedStyle(document.getElementById('dock')).visibility,
       editor: getComputedStyle(document.getElementById('preset-editor')).visibility,
       editorOpen: app.presetEditor.open,
     }));
@@ -608,11 +609,11 @@ try {
   await page.mouse.move(400, 300);
   await sleep(200);
   const altHidden = await menuState();
-  check('Alt hides all menus, mouse movement does not show them', altHidden.hidden && altHidden.hud === 'hidden' && altHidden.editor === 'hidden' && altHidden.editorOpen, JSON.stringify(altHidden));
+  check('Alt hides all menus, mouse movement does not show them', altHidden.hidden && altHidden.hud === 'hidden' && altHidden.dock === 'hidden' && altHidden.editor === 'hidden' && altHidden.editorOpen, JSON.stringify(altHidden));
   await page.keyboard.press('Escape');
   await sleep(100);
   const escShown = await menuState();
-  check('Escape shows the menus again, open panels stay open', !escShown.hidden && escShown.hud === 'visible' && escShown.editor === 'visible' && escShown.editorOpen, JSON.stringify(escShown));
+  check('Escape shows the menus again, open panels stay open', !escShown.hidden && escShown.hud === 'visible' && escShown.dock === 'visible' && escShown.editor === 'visible' && escShown.editorOpen, JSON.stringify(escShown));
   await page.keyboard.press('Alt');
   await page.keyboard.press('Alt');
   await page.keyboard.down('Alt');
