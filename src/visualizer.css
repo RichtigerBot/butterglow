@@ -53,6 +53,39 @@ body,
   display: none;
 }
 
+/* Picture in picture: the stage is in the small window; here a note with the way back. */
+#pip-note {
+  position: fixed;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--text-2);
+  font-size: 15px;
+  background: #05030f;
+}
+
+body.in-pip #pip-note {
+  display: flex;
+}
+
+#pip-note p {
+  margin: 0;
+}
+
+#pip-back {
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  background: var(--accent);
+  cursor: pointer;
+}
+
 /* Clip export: the stage becomes the clip's frame (position and size set in visualizer.js), the rest of the window
    turns black. The thin line around it is not part of the clip. */
 html:has(body.clip-framed),

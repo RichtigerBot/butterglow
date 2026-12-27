@@ -7,6 +7,10 @@
   </head>
   <body>
     <main id="stage"></main>
+    <div id="pip-note">
+      <p data-i18n="pip.note">The visualizer is playing in the small window.</p>
+      <button id="pip-back" type="button" data-i18n="pip.back">Bring it back</button>
+    </div>
 
     <!-- Dock at the bottom centre: media player, what is playing and the tools (ui/dock in visualizer.css). -->
     <div id="dock">
@@ -96,6 +100,9 @@
           <button id="dock-fullscreen" class="hud-icon" type="button" aria-label="Full screen" title="Full screen (F)" data-i18n-aria-label="dock.fullscreen" data-i18n-title="dock.fullscreenKey">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.500 6V2.500H6M13.500 6V2.500H10M2.500 10v3.500H6M13.500 10v3.500H10" /></svg>
           </button>
+          <button id="dock-pip" class="hud-icon" type="button" aria-label="Picture in picture" title="Picture in picture (P)" data-i18n-aria-label="dock.pip" data-i18n-title="dock.pipKey" aria-pressed="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.750" y="3" width="12.500" height="10" rx="1.500" /><rect x="8" y="8" width="5" height="3.500" rx="0.750" fill="currentColor" stroke="none" /></svg>
+          </button>
           <button id="hud-keys-toggle" class="hud-icon" type="button" aria-label="Key hints" data-i18n-aria-label="hud.keyHints" aria-pressed="true">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.500h12v7H2zM4.500 7h1M7.500 7h1M10.500 7h1M5 9.500h6" /></svg>
           </button>
@@ -117,6 +124,7 @@
           <span><kbd>,</kbd><span data-i18n="keys.settings">Settings</span></span>
           <span><kbd>D</kbd><span data-i18n="keys.debug">Debug</span></span>
           <span><kbd>Alt</kbd><span data-i18n="keys.hide">Hide</span></span>
+          <span><kbd>P</kbd><span data-i18n="keys.pip">Picture in picture</span></span>
           <span><kbd>?</kbd><span data-i18n="keys.keys">Key hints</span></span>
         </div>
       </div>

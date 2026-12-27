@@ -26,6 +26,7 @@ import { backupFileName, createBackup, parseBackup, restoreBackup } from './back
 import { loadLanguage, onLanguageChange, t, translateDom } from './i18n/i18n.js';
 import { createToasts } from './ui/toasts.js';
 import { createCommandPalette } from './ui/command-palette.js';
+import { createPictureInPicture } from './ui/picture-in-picture.js';
 
 const HUD_IDLE_MS = 3000;
 const LIBRARY_KEY = 'presetLibrary';
@@ -61,6 +62,7 @@ const APPEARANCE_SCHEMA = [{ id: 'accent', label: 'settings.appearance.accent', 
 let autoSwitch = null;
 let equalizer = null;
 let palette = null;
+let pip = null;
 let settingsPanel = null;
 let water = null;
 let presetBrowser = null;
@@ -91,7 +93,7 @@ function showStatus(message, { onClick } = {}) {
 
 // Dock: the tool buttons do what their keys do, and show which panels are open.
 const dock = document.getElementById('dock');
-const dockButtons = { 'dock-equalizer': 'e', 'dock-clip': 'r', 'dock-visconf': 't', 'dock-editor': 'm', 'dock-fullscreen': 'f' };
+const dockButtons = { 'dock-equalizer': 'e', 'dock-clip': 'r', 'dock-visconf': 't', 'dock-editor': 'm', 'dock-fullscreen': 'f', 'dock-pip': 'p' };
 for (const [id, key] of Object.entries(dockButtons)) {
   document.getElementById(id).addEventListener('click', () => {
     keyActions[key]();
@@ -100,7 +102,7 @@ for (const [id, key] of Object.entries(dockButtons)) {
   });
 }
 function refreshDock() {
-  const open = { 'dock-equalizer': equalizer?.open, 'dock-clip': clipPanel?.open, 'dock-visconf': visconfPanel?.open, 'dock-editor': presetEditor?.open };
+  const open = { 'dock-equalizer': equalizer?.open, 'dock-clip': clipPanel?.open, 'dock-visconf': visconfPanel?.open, 'dock-editor': presetEditor?.open, 'dock-pip': pip?.open };
   for (const [id, isOpen] of Object.entries(open)) document.getElementById(id).setAttribute('aria-pressed', String(Boolean(isOpen)));
 }
 // Panels keep clear of the dock: its height (plus gaps) is available as --dock-bottom or --dock-top.
@@ -287,6 +289,39 @@ function renderFrame(now) {
 // Normally at the monitor's refresh rate. The debug view can set a frame limit, even above the refresh rate.
 const scheduler = createFrameScheduler(renderFrame);
 
+// Picture in picture (key P): the stage moves into a small window above all others. Its frames then drive the loop,
+// keys pressed there count here, and this window shows a note with a way back.
+pip = createPictureInPicture({
+  stage,
+  onChange: (win) => {
+    scheduler.setSource(win);
+    document.body.classList.toggle('in-pip', Boolean(win));
+    refreshDock();
+  },
+  onResize: () => resizeActive(),
+  onKey: (event) =>
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: event.key, code: event.code, shiftKey: event.shiftKey, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey }),
+    ),
+});
+document.getElementById('dock-pip').hidden = !pip.supported;
+document.getElementById('pip-back').addEventListener('click', () => pip.close());
+
+async function togglePictureInPicture() {
+  if (!pip.supported) return;
+  if (pip.open) {
+    pip.close();
+    return;
+  }
+  // The clip's frame needs the stage in this window.
+  clipPanel?.close();
+  try {
+    await pip.show();
+  } catch (error) {
+    toasts.show(() => t('pip.failed', { error: error.message }), { kind: 'error', seconds: 6 });
+  }
+}
+
 const WATER_PRESETS = ['lively', 'ripples', 'classic'];
 
 // Values for the debug view, queried four times per second.
@@ -352,6 +387,7 @@ const keyActions = {
     clipPanel?.close();
   },
   f: toggleFullscreen,
+  p: togglePictureInPicture,
   ArrowRight: () => active?.nextPreset?.(),
   ArrowLeft: () => active?.previousPreset?.(),
 };
@@ -378,11 +414,12 @@ function paletteCommands() {
     action('play', press(' '), t('keys.spaceKey')),
     action('favorite', () => presetBrowser?.toggleFavorite()),
     action('fullscreen', press('f'), 'F'),
+    action('pictureInPicture', () => togglePictureInPicture(), 'P', () => pip.open),
     action('pin', () => document.getElementById('hud-pin').click(), null, () => settingsPanel?.pinned),
     action('keyHints', press('?'), '?'),
     action('hide', () => setMenusHidden(true), 'Alt'),
     action('debug', press('d'), 'D'),
-  ].filter((command) => command.id !== 'action:favorite' || active?.presetNames);
+  ].filter((command) => (command.id !== 'action:favorite' || active?.presetNames) && (command.id !== 'action:pictureInPicture' || pip?.supported));
 
   for (const entry of settingsPanel?.commandEntries() ?? []) {
     commands.push({
@@ -869,6 +906,9 @@ globalThis.app = {
   },
   get palette() {
     return palette;
+  },
+  get pip() {
+    return pip;
   },
   get equalizer() {
     return equalizer;
