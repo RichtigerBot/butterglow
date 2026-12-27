@@ -18,6 +18,7 @@ import {
   normalizeBand,
   positionToHz,
   sameBands,
+  shelfTypeFor,
   sortBands,
   typeForFrequency,
 } from '../audio/eq-bands.js';
@@ -142,7 +143,12 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
 
   function changeSelected(change) {
     if (!bands[selected]) return;
-    bands = bands.map((band, index) => (index === selected ? normalizeBand({ ...band, ...change }) : band));
+    bands = bands.map((band, index) => {
+      if (index !== selected) return band;
+      const next = normalizeBand({ ...band, ...change });
+      // Moved across the middle, a shelf turns round; choosing a shape by hand keeps it.
+      return 'frequency' in change && !('type' in change) ? { ...next, type: shelfTypeFor(next) } : next;
+    });
     applyBands();
   }
 

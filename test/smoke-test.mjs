@@ -1752,6 +1752,16 @@ try {
   await page.mouse.click(empty.x, empty.y, { count: 2 });
   const removed = await page.evaluate(() => app.engine.eqBands.length);
   check('Wheel narrows a bell; double-click adds a point and removes it again', narrower > 1.2 && added.length === 6 && added[3].startsWith('peaking@') && removed === 5, JSON.stringify({ narrower, added, removed }));
+  // The treble shelf dragged into the bass turns into a bass shelf instead of lifting everything above 50 Hz.
+  await dragPoint(pointAt(10000, 0), pointAt(50, 3));
+  const turned = await page.evaluate(() => {
+    const band = app.engine.eqBands.find((entry) => entry.frequency < 100 && entry.gain === 6);
+    const frequencies = Float32Array.from([30, 5000]);
+    const response = new Float32Array(2);
+    app.engine.getEqResponse(frequencies, response);
+    return { type: band?.type, at30: +response[0].toFixed(1), at5k: +response[1].toFixed(1) };
+  });
+  check('A shelf dragged across the middle turns round and only changes its own side', turned.type === 'lowshelf' && turned.at30 > 4 && Math.abs(turned.at5k) < 1, JSON.stringify(turned));
   await page.$eval('#eq-presets button[data-preset="voice"]', (button) => button.click());
   const setBass = (value) =>
     page.$eval(

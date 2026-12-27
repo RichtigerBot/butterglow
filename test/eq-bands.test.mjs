@@ -13,6 +13,7 @@ import {
   normalizeBand,
   positionToHz,
   sameBands,
+  shelfTypeFor,
   typeForFrequency,
 } from '../src/audio/eq-bands.js';
 
@@ -79,4 +80,12 @@ test('Log scale and labels', () => {
   assert.ok(Math.abs(positionToHz(hzToPosition(440)) - 440) < 1e-6);
   assert.deepEqual([50, 1000, 2500, 12000].map(formatHz), ['50', '1k', '2.5k', '12k']);
   assert.deepEqual([30, 500, 15000].map(typeForFrequency), ['lowshelf', 'peaking', 'highshelf']);
+});
+
+test('A shelf points outwards: treble shelf in the bass becomes a bass shelf, and saved ones are put right', () => {
+  assert.equal(shelfTypeFor({ type: 'highshelf', frequency: 50 }), 'lowshelf');
+  assert.equal(shelfTypeFor({ type: 'lowshelf', frequency: 5000 }), 'highshelf');
+  assert.equal(shelfTypeFor({ type: 'lowshelf', frequency: 120 }), 'lowshelf');
+  assert.equal(shelfTypeFor({ type: 'peaking', frequency: 50 }), 'peaking');
+  assert.deepEqual(bandsFromSaved({ bands: [{ type: 'highshelf', frequency: 50, gain: 8, q: 1 }] })[0].type, 'lowshelf');
 });

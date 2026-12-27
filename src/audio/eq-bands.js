@@ -50,7 +50,7 @@ export function neutralBands() {
 // points, so the sound stays exactly the same). Anything unreadable gives the starting points.
 export function bandsFromSaved(saved) {
   if (Array.isArray(saved?.bands) && saved.bands.length > 0) {
-    return sortBands(saved.bands.slice(0, MAX_BANDS).map(normalizeBand));
+    return sortBands(saved.bands.slice(0, MAX_BANDS).map((band) => normalizeBand(band)).map((band) => ({ ...band, type: shelfTypeFor(band) })));
   }
   if (Array.isArray(saved?.gains) && saved.gains.length === LEGACY_FREQUENCIES.length) {
     const bands = saved.gains.flatMap((gain, index) =>
@@ -78,6 +78,15 @@ export function typeForFrequency(frequency) {
   if (frequency < 60) return 'lowshelf';
   if (frequency > 12000) return 'highshelf';
   return 'peaking';
+}
+
+// A shelf always points outwards: below the middle of the range (about 630 Hz) it lifts or cuts the bass, above
+// it the treble. Otherwise a treble shelf dragged into the bass would lift or cut nearly everything.
+export const SHELF_MIDDLE_HZ = Math.sqrt(MIN_HZ * MAX_HZ);
+
+export function shelfTypeFor(band) {
+  if (band.type === 'peaking') return band.type;
+  return band.frequency < SHELF_MIDDLE_HZ ? 'lowshelf' : 'highshelf';
 }
 
 // Log scale between 20 Hz and 20 kHz, 0 to 1.
