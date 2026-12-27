@@ -5,10 +5,16 @@
 
 import { BEAT_ANALYSER_DECIBELS, BeatDetector } from './beat-detector.js';
 import { SectionDetector, confirmSecondsFor } from './section-detector.js';
+import { MAX_FILTERS } from './eq-bands.js';
 
-export const EQ_FREQUENCIES = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-const EQ_Q = 1.4;
 const EQ_RAMP_SECONDS = 0.015;
+
+// Glides a value without piling up automation events: a drag sends many changes per second, each one starts from
+// where the value is right now.
+function glide(param, value, now) {
+  param.cancelAndHoldAtTime(now);
+  param.setTargetAtTime(value, now, EQ_RAMP_SECONDS);
+}
 
 // Bass boost: the bass below this frequency is split off (Linkwitz-Riley, 24 dB/octave), gently compressed and
 // raised. The rest stays unchanged. Together both parts add up to the whole signal again.
@@ -63,20 +69,20 @@ export class AudioEngine {
     this.lookahead = 0;
     this.input.connect(this.delay);
 
-    this.eqGains = EQ_FREQUENCIES.map(() => 0);
+    this.eqBands = [];
     this.eqEnabled = true;
 
-    this.bands = EQ_FREQUENCIES.map((frequency, index) => {
+    // A fixed chain of filters; points not in use are bells at 0 dB, which leave the sound untouched.
+    this.eqFilters = Array.from({ length: MAX_FILTERS }, () => {
       const filter = this.context.createBiquadFilter();
-      filter.type = index === 0 ? 'lowshelf' : index === EQ_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking';
-      filter.frequency.value = frequency;
-      filter.Q.value = EQ_Q;
+      filter.type = 'peaking';
+      filter.frequency.value = 1000;
       filter.gain.value = 0;
       return filter;
     });
     this.bassBoost = 0; // 0 to 1
     this.bassStage = this.#createBassStage();
-    [this.delay, ...this.bands, this.bassStage.input].reduce((from, to) => from.connect(to));
+    [this.delay, ...this.eqFilters, this.bassStage.input].reduce((from, to) => from.connect(to));
     this.bassStage.output.connect(this.output);
     this.bassMakeupReady = this.#measureBassMakeup().catch((error) => console.warn('Bass boost: measurement failed', error));
 
@@ -257,8 +263,10 @@ export class AudioEngine {
     return { input, output, dry, wet, lows, highs, compressor, boost };
   }
 
-  setEqGains(gains) {
-    this.eqGains = [...gains];
+  // Filters of the equalizer: [{ type, frequency, gain, q }], at most MAX_FILTERS (the points in pro mode, the fitted
+  // bank in curve mode).
+  setEqBands(bands) {
+    this.eqBands = bands.slice(0, MAX_FILTERS).map((band) => ({ ...band }));
     this.#applyEq();
   }
 
@@ -269,8 +277,18 @@ export class AudioEngine {
 
   #applyEq() {
     const now = this.context.currentTime;
-    const gains = this.eqEnabled ? this.eqGains : this.eqGains.map(() => 0);
-    gains.forEach((decibels, index) => this.bands[index].gain.setTargetAtTime(decibels, now, EQ_RAMP_SECONDS));
+    const gains = this.eqFilters.map((filter, index) => {
+      const band = this.eqBands[index];
+      if (band) {
+        // The shape switches at once; frequency, width and gain glide so dragging stays click-free.
+        if (filter.type !== band.type) filter.type = band.type;
+        glide(filter.frequency, band.frequency, now);
+        glide(filter.Q, band.q, now);
+      }
+      const decibels = band && this.eqEnabled ? band.gain : 0;
+      glide(filter.gain, decibels, now);
+      return decibels;
+    });
     const bassDb = this.eqEnabled ? this.bassBoost * BASS_BOOST_MAX_DB : 0;
     const { dry, wet, compressor, boost } = this.bassStage;
     dry.gain.setTargetAtTime(bassDb > 0 ? 0 : 1, now, EQ_RAMP_SECONDS);
@@ -278,20 +296,28 @@ export class AudioEngine {
     compressor.threshold.setTargetAtTime(bassDb > 0 ? -(bassDb + BASS_HEADROOM_DB) : 0, now, EQ_RAMP_SECONDS);
     // Chrome's compressor adds gain by itself (makeup). It is subtracted so that quiet bass gets exactly bassDb louder.
     boost.gain.setTargetAtTime(10 ** ((bassDb - this.#bassMakeup(bassDb)) / 20), now, EQ_RAMP_SECONDS);
-    const boosted = bassDb > 0 || gains.some((decibels) => decibels > 0);
+    // The fitted curve bank has tiny ripples above 0 dB even for cuts; they do not need the limiter.
+    const boosted = bassDb > 0 || gains.some((decibels) => decibels > 0.05);
     this.dryPath.gain.setTargetAtTime(boosted ? 0 : 1, now, EQ_RAMP_SECONDS);
     this.limitedPath.gain.setTargetAtTime(boosted ? LIMITER_TRIM : 0, now, EQ_RAMP_SECONDS);
   }
 
-  // Computes the current overall curve in dB for the display.
+  // Computes the current overall curve in dB.
   getEqResponse(frequencies, target) {
     const magnitude = new Float32Array(frequencies.length);
     const phase = new Float32Array(frequencies.length);
     target.fill(0);
-    for (const band of this.bands) {
-      band.getFrequencyResponse(frequencies, magnitude, phase);
+    for (const filter of this.eqFilters) {
+      filter.getFrequencyResponse(frequencies, magnitude, phase);
       for (let i = 0; i < target.length; i++) target[i] += 20 * Math.log10(magnitude[i]);
     }
+    this.addBassResponse(frequencies, target);
+  }
+
+  // Adds the bass boost's share in dB (without the compression, that depends on the music).
+  addBassResponse(frequencies, target) {
+    const magnitude = new Float32Array(frequencies.length);
+    const phase = new Float32Array(frequencies.length);
     // Bass boost without the compression (that depends on the music): bass part raised plus the rest.
     const bassDb = this.eqEnabled ? this.bassBoost * BASS_BOOST_MAX_DB : 0;
     if (bassDb > 0) {
