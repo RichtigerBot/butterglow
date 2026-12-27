@@ -2,7 +2,7 @@
 // Renders every preset in an invisible Chrome with the demo beat. No sound reaches the speakers.
 // Existing images are kept; an interrupted run continues there on the next start.
 // Usage: npm run previews   (needs Chrome, see test/smoke-test.mjs; FRESH=1 renders everything again)
-import { createHash } from 'node:crypto';
+import { EXTENSION_ID } from './extension-id.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import puppeteer from 'puppeteer-core';
@@ -10,9 +10,7 @@ import puppeteer from 'puppeteer-core';
 const BATCH = 10;
 const OUTPUT = 'src/previews.json';
 const extensionPath = resolve(process.env.EXTENSION_DIR ?? 'dist'); // a separate folder is possible, so a new build does not interfere
-const extensionId = [...createHash('sha256').update(extensionPath).digest('hex').slice(0, 32)]
-  .map((digit) => String.fromCharCode(97 + parseInt(digit, 16)))
-  .join('');
+const extensionId = EXTENSION_ID;
 
 const previews = process.env.FRESH ? {} : await readFile(OUTPUT, 'utf8').then(JSON.parse).catch(() => ({}));
 

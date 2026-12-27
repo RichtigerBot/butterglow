@@ -15,3 +15,17 @@ export function createFrameGate() {
     return false;
   };
 }
+
+// A fixed pace of `rate` steps per second, independent of the monitor: returns how many steps are due now (0 = draw
+// nothing). After a short stutter it catches up at most `maxCatchUp` steps; further behind, it starts over.
+export function createStepClock(rate = 60, maxCatchUp = 5) {
+  const interval = 1000 / rate;
+  let next = null;
+  return (now) => {
+    if (next === null || now - next > maxCatchUp * interval) next = now;
+    if (now < next - 1) return 0;
+    const steps = Math.min(maxCatchUp, Math.floor((now - next + 1) / interval) + 1);
+    next += steps * interval;
+    return steps;
+  };
+}

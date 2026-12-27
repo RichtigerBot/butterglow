@@ -18,6 +18,7 @@ with a 10-band equalizer you can actually hear.
   settings are remembered.
 - **Preset editor** – edit Milkdrop presets live next to the running visualizer, with syntax help and error
   messages, and save them as `.milk` files that MilkDrop 3 and projectM can read as well.
+- **Smart Overlay link** – optionally sends the picture, tempo, song section and beats to Smart Overlay, a desktop overlay on the same computer (WebSocket on 127.0.0.1 only; off by default).
 - **Picture in picture** – `P` puts the visualizer in a small window that stays above all others, e.g. while you play.
 - **Search everything** – `Ctrl+K` finds any action, setting, equalizer preset or Milkdrop preset by a few letters;
   switches flip right there.

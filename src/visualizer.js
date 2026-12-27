@@ -27,6 +27,8 @@ import { loadLanguage, onLanguageChange, t, translateDom } from './i18n/i18n.js'
 import { createToasts } from './ui/toasts.js';
 import { createCommandPalette } from './ui/command-palette.js';
 import { createPictureInPicture } from './ui/picture-in-picture.js';
+import { DEFAULT_PORT, createOverlayLink } from './overlay/overlay-link.js';
+import { createFrameGrabber } from './overlay/overlay-frames.js';
 
 const HUD_IDLE_MS = 3000;
 const LIBRARY_KEY = 'presetLibrary';
@@ -155,7 +157,7 @@ async function activate(index, { durationMs } = {}) {
     const { id, create, settingsSchema = [] } = visualizers[index];
     if (!instances.has(index)) {
       const settings = settingsPanel.settingsFor(id, settingsSchema);
-      instances.set(index, await create({ stage, engine, settings, library, customPresets, onPresetChange: updateHud, musicStopped }));
+      instances.set(index, await create({ stage, engine, settings, library, customPresets, onPresetChange: updateHud, musicStopped, fixedTempo: overlayShowing }));
     }
     const previous = active;
     const previousIndex = activeIndex;
@@ -255,6 +257,66 @@ function reportRestoredBackup() {
   });
 }
 
+// Smart Overlay (settings › General): a desktop overlay that shows this picture above games. ButterGlow connects to it
+// on 127.0.0.1 and sends pictures, state, beats and drops while the overlay asks for them (overlay/overlay-link.js).
+const OVERLAY_SCHEMA = [
+  { id: 'enabled', label: 'settings.overlay.enabled', hint: 'settings.hints.overlay', type: 'toggle', default: false },
+  {
+    id: 'port',
+    label: 'settings.overlay.port',
+    type: 'select',
+    default: DEFAULT_PORT,
+    options: [{ value: DEFAULT_PORT, label: () => t('settings.overlay.portDefault', { port: DEFAULT_PORT }) }],
+    custom: { label: 'settings.overlay.portCustom', min: 1024, max: 65535, default: DEFAULT_PORT, unit: '' },
+  },
+];
+const OVERLAY_MESSAGES = {
+  connected: { kind: 'ok', seconds: 4 },
+  unapproved: { kind: 'warn', seconds: 0 },
+  outdated: { kind: 'error', seconds: 0 },
+  replaced: { kind: 'warn', seconds: 8 },
+};
+const overlayLink = createOverlayLink({
+  version: globalThis.chrome?.runtime?.getManifest?.().version ?? '0',
+  onStatus: (status) => {
+    toasts.dismiss('overlay');
+    const message = OVERLAY_MESSAGES[status];
+    if (message) toasts.show(() => t(`overlay.${status}`), { id: 'overlay', ...message });
+  },
+});
+const grabOverlayFrame = createFrameGrabber({ stage });
+// While the overlay shows the picture, Milkdrop keeps a fixed pace of 60 steps per second.
+function overlayShowing() {
+  return overlayLink.config.frames;
+}
+function applyOverlaySettings() {
+  const { enabled, port } = settingsPanel.settingsFor('overlay', OVERLAY_SCHEMA);
+  overlayLink.set({ enabled, port });
+}
+// Closing the visualizer ends the link properly (code 1000).
+addEventListener('pagehide', () => overlayLink.set({ enabled: false }));
+
+function sendToOverlay(frame, now) {
+  const { config } = overlayLink;
+  if (config.beats) {
+    if (frame.beat.kick.hit) overlayLink.beat(frame.beat.kick.strength);
+    if (frame.section.drop) overlayLink.drop(frame.section.dropStrength);
+  }
+  if (config.state) {
+    const song = player?.state;
+    overlayLink.sendState({
+      playing: song && !song.unavailable ? song.playing !== false : null,
+      bpm: frame.beat.bpm === null ? null : Math.round(frame.beat.bpm * 10) / 10,
+      section: frame.section.name ?? null,
+      title: song?.title || null,
+      artist: song?.artist || null,
+      preset: active?.presetName ? nicknames.display(active.presetName) : null,
+    });
+  }
+  // Only a frame that was really drawn is readable (Milkdrop skips monitor frames).
+  if (active?.drewLastFrame !== false && overlayLink.frameDue(now)) overlayLink.sendFrame(() => grabOverlayFrame(config));
+}
+
 function renderFrame(now) {
   const started = performance.now();
   const frame = engine.readFrame();
@@ -279,6 +341,7 @@ function renderFrame(now) {
   if (active && !waterPaused) water?.render(frame, mixed ?? (active.drewLastFrame === false ? null : active.canvas));
   // A Milkdrop that did not draw this time has no readable picture; the clip keeps its last one.
   if (active?.drewLastFrame !== false) clipRecorder.frame();
+  if (overlayLink.status === 'connected') sendToOverlay(frame, now);
   equalizer?.render(frame);
   if (frame.section.drop) dropFlashUntil = now + 250;
   if (!document.body.classList.contains('idle') || settingsPanel?.pinned) updateBeatHud(frame.beat, frame.section, now);
@@ -722,6 +785,7 @@ async function start() {
       { id: 'autoSwitch', tab: 'switching', card: 'visualizers', schema: AUTO_SWITCH_SCHEMA },
       { id: 'display', tab: 'picture', card: 'performance', schema: DISPLAY_SCHEMA, onChange: () => quality?.applySettings() },
       { id: 'appearance', tab: 'general', card: 'appearance', schema: APPEARANCE_SCHEMA, onChange: (settings) => applyAccent(settings.accent) },
+      { id: 'overlay', tab: 'general', card: 'overlay', schema: OVERLAY_SCHEMA, onChange: applyOverlaySettings },
     ],
     actions: [
       { tab: 'sound', card: 'audio', label: 'settings.audio.equalizer', hint: 'settings.hints.equalizer', button: 'settings.audio.openEqualizer', run: () => equalizer?.open || equalizer?.toggle() },
@@ -735,6 +799,7 @@ async function start() {
     backup: backupActions(),
   });
   reportRestoredBackup();
+  applyOverlaySettings();
   applyAccent(settingsPanel.settingsFor('appearance', APPEARANCE_SCHEMA).accent);
 
   engine.applySettings(settingsPanel.settingsFor('audio', audioSettings));
@@ -909,6 +974,12 @@ globalThis.app = {
   },
   get pip() {
     return pip;
+  },
+  get overlayLink() {
+    return overlayLink;
+  },
+  get settingsPanel() {
+    return settingsPanel;
   },
   get equalizer() {
     return equalizer;

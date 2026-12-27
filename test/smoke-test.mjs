@@ -1,6 +1,7 @@
 // Loads dist/ in a real Chrome. Tests demo mode, all presets and tab capture.
 // The Chrome path comes from CHROME_PATH or the Puppeteer cache.
-import { createHash } from 'node:crypto';
+import { EXTENSION_ID } from '../scripts/extension-id.mjs';
+import { startFakeOverlay } from './fake-overlay.mjs';
 import { globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
@@ -11,10 +12,8 @@ const extensionPath = resolve('dist');
 const cache = join(homedir(), '.cache/puppeteer');
 const executablePath = process.env.CHROME_PATH ?? join(cache, globSync('chrome/*/*/chrome', { cwd: cache })[0]);
 
-// This is how Chrome derives the ID of an unpacked extension from its path.
-const extensionId = [...createHash('sha256').update(extensionPath).digest('hex').slice(0, 32)]
-  .map((digit) => String.fromCharCode(97 + parseInt(digit, 16)))
-  .join('');
+// Fixed by the key in the manifest (scripts/extension-id.mjs).
+const extensionId = EXTENSION_ID;
 
 mkdirSync('test-output', { recursive: true });
 
@@ -710,6 +709,44 @@ try {
     note: getComputedStyle(document.getElementById('pip-note')).display,
   }));
   check('Bringing it back puts the picture in the big window at full size', !pipBack.open && pipBack.home && pipBack.width === 800 && pipBack.note === 'none', JSON.stringify(pipBack));
+
+  // Smart Overlay: with the option on, ButterGlow connects from its extension page, says hello, and after the
+  // overlay's config sends JPEG pictures at the wanted size and rate, its state and beats. frames:false stops the
+  // pictures; switching the option off closes with 1000. The rate itself is checked in the unit tests (software
+  // rendering under load encodes slowly here). A free port of its own, so a running Smart Overlay is not touched.
+  const overlay = await startFakeOverlay({ origin: `chrome-extension://${extensionId}` });
+  await page.evaluate(async (port) => {
+    await app.settingsPanel.setValue('overlay', 'port', port);
+    await app.settingsPanel.setValue('overlay', 'enabled', true);
+  }, overlay.port);
+  const waitFor = async (condition, ms = 5000) => {
+    for (const started = Date.now(); !condition() && Date.now() - started < ms; ) await sleep(50);
+    return condition();
+  };
+  await waitFor(() => overlay.events.texts.length > 0);
+  const hello = overlay.events.texts[0];
+  overlay.send({ type: 'hello', protocol: 1, app: 'smart-overlay', version: '0.1.0' });
+  overlay.send({ type: 'config', frames: true, width: 320, height: 180, fps: 30, quality: 0.7, state: true, beats: true });
+  await sleep(2000);
+  const pictures = overlay.events.pictures.length;
+  const jpeg = overlay.events.pictures.every((picture) => picture[0] === 0xff && picture[1] === 0xd8);
+  const states = overlay.events.texts.filter((message) => message.type === 'state');
+  const beats = overlay.events.texts.filter((message) => message.type === 'beat').length;
+  const linkState = await page.evaluate(() => ({ status: app.overlayLink.status, frames: app.overlayLink.config.frames }));
+  check(
+    'Smart Overlay: hello from the extension, then JPEG pictures at about the wanted rate, state and beats',
+    hello?.type === 'hello' && hello.app === 'butterglow' && hello.protocol === 1 && linkState.status === 'connected' && jpeg && pictures >= 3 && pictures <= 70 && states.length >= 1 && states.length <= 10 && states[0].bpm !== undefined && 'section' in states[0] && beats >= 1,
+    JSON.stringify({ hello, linkState, pictures, jpeg, states: states.length, firstState: states[0], beats, origins: overlay.events.origins }),
+  );
+  overlay.send({ type: 'config', frames: false, width: 320, height: 180, fps: 30, quality: 0.7, state: false, beats: false });
+  await sleep(300);
+  const afterHide = overlay.events.pictures.length;
+  await sleep(1000);
+  const hiddenPictures = overlay.events.pictures.length - afterHide;
+  await page.evaluate(() => app.settingsPanel.setValue('overlay', 'enabled', false));
+  await waitFor(() => overlay.events.closes.length > 0, 2000);
+  check('Smart Overlay: frames:false stops the pictures, switching off closes with 1000', hiddenPictures === 0 && overlay.events.closes[0] === 1000, JSON.stringify({ hiddenPictures, closes: overlay.events.closes }));
+  await overlay.stop();
 
   // The star in the dock confirms with a small message.
   await page.$eval('#hud-favorite', (button) => button.click());

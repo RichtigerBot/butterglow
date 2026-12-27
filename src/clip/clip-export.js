@@ -79,7 +79,7 @@ export function clipFileName(song, { width, height, container }, date = new Date
 }
 
 // The visible canvases of the stage from bottom to top, with their opacity.
-function stageLayers(stage) {
+export function stageLayers(stage) {
   const layers = [];
   for (const [order, canvas] of [...stage.querySelectorAll('canvas')].entries()) {
     if (canvas.hidden || !canvas.width || !canvas.height) continue;
