@@ -5,6 +5,7 @@
   "default_locale": "en",
   "description": "__MSG_extDescription__",
   "minimum_chrome_version": "124",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmhq2TV3z/ArSkTKffM8EGrtqJdtdjhsWMzaBa6VZ6HM3BvTi4AhcK6TxMT7gx9Q8Vw2GxmjUtQX46WokRTAYcGWyyzm7rFTts2W2c+Zh30JcNc4XlxoXUaGldnATbeG/C3z13fptbLFumuKSi8sJi/HZhUWv2/fp/WHuzJPSFeSJ29gl27JHiCb++mnRQpiSQHJVU9cLFdtH2t+YULH7eQbBlY8KzV8sBOuLdQBWG80B0JxADgvWLhitQrYlhBdncrV6HOrycqb6jDz67eY/pBXON1QsaqupOiz5hCUDAVrg24VJPxAgqn8g8TbEq5chfway7H/yELVgHNoLPTLRMQIDAQAB",
   "permissions": [
     "tabCapture",
     "storage",

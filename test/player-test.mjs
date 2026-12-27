@@ -2,7 +2,7 @@
 // Chrome only grants tab control (activeTab) on a real click on the icon. There is none in the test,
 // so a copy of the extension runs that may control localhost permanently. For the page this is equivalent.
 // No sound reaches the speakers: --disable-audio-output.
-import { createHash } from 'node:crypto';
+import { EXTENSION_ID } from '../scripts/extension-id.mjs';
 import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
@@ -18,9 +18,7 @@ cpSync('dist', extensionPath, { recursive: true });
 const manifest = JSON.parse(readFileSync(join(extensionPath, 'manifest.json'), 'utf8'));
 manifest.host_permissions = ['http://localhost/*'];
 writeFileSync(join(extensionPath, 'manifest.json'), JSON.stringify(manifest));
-const extensionId = [...createHash('sha256').update(extensionPath).digest('hex').slice(0, 32)]
-  .map((digit) => String.fromCharCode(97 + parseInt(digit, 16)))
-  .join('');
+const extensionId = EXTENSION_ID;
 
 const failures = [];
 function check(name, passed, detail = '') {

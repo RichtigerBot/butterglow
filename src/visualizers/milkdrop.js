@@ -5,7 +5,7 @@ import { shaderErrorsFromLog } from '../milk/preset-check.js';
 import { SHADER_PARTS } from '../milk/preset-model.js';
 import { withFixedShaders } from '../milk/shader-fix.js';
 import { waterToggle } from '../effects/water.js';
-import { createFrameGate } from '../ui/frame-gate.js';
+import { createFrameGate, createStepClock } from '../ui/frame-gate.js';
 
 // Many presets count frames instead of seconds (frame, own counters, decay per frame). They are built for about 60 frames/s
 // and run four times as fast on a 240 Hz monitor. That is why Milkdrop draws at 60 by default.
@@ -125,7 +125,9 @@ function shuffle(items) {
 
 // Plays presets from the library's active collection in random order.
 // `musicStopped()`: true while the music in the tab is paused or stopped (from the media player).
-export async function createMilkdrop({ stage, engine, settings, onPresetChange, library, customPresets, musicStopped = () => false }) {
+// `fixedTempo()`: true while Smart Overlay shows the picture. Then Milkdrop steps at exactly 60 per second and catches
+// up short stutters, so presets run at the same speed whatever the monitor or the overlay does.
+export async function createMilkdrop({ stage, engine, settings, onPresetChange, library, customPresets, musicStopped = () => false, fixedTempo = () => false }) {
   // Own presets from the presets folder stand next to the bundled ones. With the same name, the own one wins.
   const presets = { ...(await loadPresets()), ...customPresets?.presetMap() };
   const sortNames = (names) => names.sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' }));
@@ -136,6 +138,7 @@ export async function createMilkdrop({ stage, engine, settings, onPresetChange, 
   let lastChange = performance.now();
   let drewLastFrame = true;
   const frameGate = createFrameGate();
+  const stepClock = createStepClock(60, 5);
 
   // Butterchurn takes the size as output pixels. With CSS pixels plus pixelRatio, part of the canvas would stay
   // empty on scaled screens (4K at 150 %), so always real pixels with pixelRatio 1.
@@ -280,7 +283,9 @@ export async function createMilkdrop({ stage, engine, settings, onPresetChange, 
         lastChange += now - stoppedSince;
         stoppedSince = null;
       }
-      const pause = frameGate(now, measuring ? 0 : Number(settings.frameRate) || 0);
+      const fixed = !measuring && fixedTempo();
+      const steps = fixed ? stepClock(now) : frameGate(now, measuring ? 0 : Number(settings.frameRate) || 0) ? 0 : 1;
+      const pause = steps === 0;
       drewLastFrame = !pause;
       if (pause) return;
       const interval = settings.autoAdvanceSeconds;
@@ -299,7 +304,8 @@ export async function createMilkdrop({ stage, engine, settings, onPresetChange, 
       // Single presets break in their equations (WebAssembly errors, for example with int() of huge numbers).
       // An error here would otherwise stop the whole render loop. The preset is skipped and remembered.
       try {
-        visualizer.render();
+        if (fixed) for (let count = 0; count < steps; count++) visualizer.render({ elapsedTime: 1 / 60 });
+        else visualizer.render();
       } catch (error) {
         const name = order[index];
         // An edited version is not skipped: back to the last working one; the editor reports the error.

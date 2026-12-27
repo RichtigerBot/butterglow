@@ -86,6 +86,12 @@ export default {
     back: 'Bring it back',
     failed: 'Picture in picture did not open: {error}',
   },
+  overlay: {
+    connected: 'Connected to Smart Overlay',
+    unapproved: 'Smart Overlay is asking: allow ButterGlow in its settings',
+    outdated: 'Smart Overlay and ButterGlow do not match: one of them needs an update',
+    replaced: 'Another ButterGlow window is now connected to Smart Overlay',
+  },
   toast: {
     equalizerPreset: 'Equalizer: {name}',
     favoriteAdded: 'Added to favourites: {name}',
@@ -150,6 +156,12 @@ export default {
       player: 'Player',
       general: 'General',
     },
+    overlay: {
+      enabled: 'Send the picture to Smart Overlay',
+      port: 'Port',
+      portDefault: '{port} (default)',
+      portCustom: 'Own port',
+    },
     cards: {
       visualizer: 'Visualizer',
       performance: 'Performance',
@@ -161,6 +173,7 @@ export default {
       appearance: 'Appearance',
       language: 'Language · Sprache',
       backup: 'Backup',
+      overlay: 'Smart Overlay',
     },
     appearance: {
       accent: 'Accent colour',
@@ -176,6 +189,7 @@ export default {
       accent: 'Colour of buttons, sliders and switches.',
       maxSeconds: 'Never: only at fitting moments in the song.',
       playerVolume: 'Icon: the slider appears when you hover over it.',
+      overlay: 'Smart Overlay shows the visualizer above games and other windows. ButterGlow only connects to this computer (127.0.0.1). Keep the visualizer in a window of its own, not in a background tab, or Chrome pauses the picture.',
     },
     sections: {
       audio: 'Sound',
