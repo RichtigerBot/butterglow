@@ -13,15 +13,13 @@ export const playerSettings = [
     options: [
       { value: 'bottom', label: 'settings.player.bottom' },
       { value: 'top', label: 'settings.player.top' },
-      { value: 'left', label: 'settings.player.left' },
-      { value: 'right', label: 'settings.player.right' },
-      { value: 'center', label: 'settings.player.center' },
     ],
   },
   // "icon": only the speaker, the slider opens on hover. "bar": the slider always visible below the title.
   {
     id: 'volume',
     label: 'settings.player.volume',
+    hint: 'settings.hints.playerVolume',
     type: 'select',
     default: 'icon',
     options: [
@@ -31,10 +29,9 @@ export const playerSettings = [
   },
 ];
 
-const PIN_KEY = 'playerPinned';
 const POLL_MS = 1000;
 const AFTER_COMMAND_MS = 350;
-const POSITIONS = ['bottom', 'top', 'left', 'right', 'center'];
+const POSITIONS = ['bottom', 'top'];
 
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -99,28 +96,11 @@ export function createPlayer({ root, controller, settings, volume = null, needsS
   const elapsed = root.querySelector('.player-elapsed');
   const total = root.querySelector('.player-total');
   const message = root.querySelector('.player-message');
-  const pinButton = root.querySelector('.player-pin');
-
-  // Its own pin, independent of the menu pin. When pinned, the player stays visible even without mouse movement.
-  let pinned = false;
-  function applyPin() {
-    root.classList.toggle('pinned', pinned);
-    pinButton.setAttribute('aria-pressed', String(pinned));
-    pinButton.title = t(pinned ? 'player.unpin' : 'player.pinTitle');
-  }
-  pinButton.addEventListener('click', () => {
-    pinned = !pinned;
-    applyPin();
-    chrome.storage.local.set({ [PIN_KEY]: pinned });
-  });
-  chrome.storage.local.get(PIN_KEY).then(({ [PIN_KEY]: saved }) => {
-    pinned = saved === true;
-    applyPin();
-  });
+  // The player is part of the dock at the bottom (or top) centre; its position moves the whole dock.
+  const dock = root.closest('#dock');
 
   let state = null;
   onLanguageChange(() => {
-    applyPin();
     if (state) show(state);
   });
   let pollTimer = null;
@@ -173,7 +153,10 @@ export function createPlayer({ root, controller, settings, volume = null, needsS
   function applySettings() {
     root.hidden = !settings.enabled;
     const position = POSITIONS.includes(settings.position) ? settings.position : 'bottom';
-    for (const name of POSITIONS) root.classList.toggle(`at-${name}`, name === position);
+    for (const name of POSITIONS) {
+      root.classList.toggle(`at-${name}`, name === position);
+      dock?.classList.toggle(`at-${name}`, name === position);
+    }
     applyVolumeStyle();
     clearInterval(pollTimer);
     // Hidden, the player keeps polling only while someone needs the state (the visconf editor).
@@ -246,9 +229,6 @@ export function createPlayer({ root, controller, settings, volume = null, needsS
   return {
     get state() {
       return state;
-    },
-    get pinned() {
-      return pinned;
     },
     toggle: () => send('toggle'),
     play: () => send('play'),

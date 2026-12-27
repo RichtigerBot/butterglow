@@ -173,7 +173,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     context.lineTo(width, height / 2);
     context.stroke();
 
-    context.strokeStyle = enabled ? '#4fd8ff' : 'rgb(255 255 255 / 40%)';
+    context.strokeStyle = enabled ? getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#4fd8ff' : 'rgb(255 255 255 / 40%)';
     context.lineWidth = Math.max(2, height / 60);
     context.beginPath();
     curve.forEach((decibels, i) => {
@@ -191,6 +191,11 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     },
     toggle() {
       root.hidden = !root.hidden;
+      onVisibilityChange();
+    },
+    close() {
+      if (root.hidden) return;
+      root.hidden = true;
       onVisibilityChange();
     },
     render({ frequency }) {

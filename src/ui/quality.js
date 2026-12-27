@@ -14,6 +14,7 @@ export const qualitySettings = [
   {
     id: 'quality',
     label: 'settings.quality.label',
+    hint: 'settings.hints.quality',
     type: 'select',
     default: 'auto',
     options: [{ value: 'auto', label: 'settings.quality.auto' }, ...QUALITY_LEVELS.map(({ id, label }) => ({ value: id, label }))],

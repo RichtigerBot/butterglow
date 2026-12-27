@@ -6,6 +6,8 @@ export const transitionSettings = [
   {
     id: 'transition',
     label: 'settings.display.transition',
+    tab: 'switching',
+    card: 'visualizers',
     type: 'select',
     default: '1000',
     options: [

@@ -41,6 +41,7 @@ export const audioSettings = [
   {
     id: 'lookahead',
     label: 'settings.audio.mode',
+    hint: 'settings.hints.lookahead',
     type: 'select',
     default: 0,
     options: [

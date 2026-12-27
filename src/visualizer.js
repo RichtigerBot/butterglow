@@ -19,7 +19,7 @@ import { createClipRecorder, fitFrame } from './clip/clip-export.js';
 import { createNicknames } from './ui/preset-previews.js';
 import { PresetLibrary } from './ui/preset-library.js';
 import { createQuality, qualitySettings } from './ui/quality.js';
-import { createSettingsPanel } from './ui/settings-panel.js';
+import { ACCENT_SWATCHES, applyAccent, createSettingsPanel } from './ui/settings-panel.js';
 import { renderPresetPreviews, setMilkdropMeasuring } from './visualizers/milkdrop.js';
 import { visualizers } from './visualizers/index.js';
 import { backupFileName, createBackup, parseBackup, restoreBackup } from './backup/backup.js';
@@ -53,6 +53,8 @@ let displaySettings = null;
 const crossfade = createCrossfade();
 const DISPLAY_SCHEMA = [...qualitySettings, ...transitionSettings];
 const AUTO_SWITCH_SCHEMA = autoSwitchSettingsFor(visualizers);
+// Colour of buttons, sliders and switches. The default is still being chosen; the swatches make comparing easy.
+const APPEARANCE_SCHEMA = [{ id: 'accent', label: 'settings.appearance.accent', hint: 'settings.hints.accent', type: 'color', default: ACCENT_SWATCHES[0] }];
 let autoSwitch = null;
 let equalizer = null;
 let settingsPanel = null;
@@ -83,6 +85,31 @@ function showStatus(message, { onClick } = {}) {
   status.onclick = onClick ?? null;
 }
 
+// Dock: the tool buttons do what their keys do, and show which panels are open.
+const dock = document.getElementById('dock');
+const dockButtons = { 'dock-equalizer': 'e', 'dock-clip': 'r', 'dock-visconf': 't', 'dock-editor': 'm', 'dock-fullscreen': 'f' };
+for (const [id, key] of Object.entries(dockButtons)) {
+  document.getElementById(id).addEventListener('click', () => {
+    keyActions[key]();
+    updateHud();
+    wake();
+  });
+}
+function refreshDock() {
+  const open = { 'dock-equalizer': equalizer?.open, 'dock-clip': clipPanel?.open, 'dock-visconf': visconfPanel?.open, 'dock-editor': presetEditor?.open };
+  for (const [id, isOpen] of Object.entries(open)) document.getElementById(id).setAttribute('aria-pressed', String(Boolean(isOpen)));
+}
+// Panels keep clear of the dock: its height (plus gaps) is available as --dock-bottom or --dock-top.
+function measureDock() {
+  const space = dock.offsetHeight ? `${dock.offsetHeight + 32}px` : '24px';
+  const atTop = dock.classList.contains('at-top');
+  document.documentElement.style.setProperty('--dock-bottom', atTop ? '24px' : space);
+  document.documentElement.style.setProperty('--dock-top', atTop ? space : '24px');
+  sidePanels?.layout();
+}
+new ResizeObserver(measureDock).observe(dock);
+new MutationObserver(measureDock).observe(dock, { attributes: true, attributeFilter: ['class'] });
+
 function updateHud() {
   hudTitle.textContent = visualizers[activeIndex]?.name ?? '';
   hudSubtitle.textContent = active?.presetName ? nicknames.display(active.presetName) : '';
@@ -90,6 +117,7 @@ function updateHud() {
   presetBrowser?.update();
   presetEditor?.update();
   presetReference?.update();
+  refreshDock();
 }
 
 // The quality level lowers the resolution of all pictures. The window scales them back up to full size.
@@ -306,7 +334,10 @@ const keyActions = {
   n: () => presetReference?.toggle(),
   ' ': () => player?.toggle(),
   d: () => debug?.toggle(),
+  ',': () => settingsPanel?.toggle(),
+  '?': () => settingsPanel?.toggleKeys(),
   Escape: () => {
+    settingsPanel?.close();
     presetBrowser?.close();
     presetEditor?.close();
     presetReference?.close();
@@ -498,6 +529,7 @@ async function start() {
   editorRoot.after(referenceRoot);
   const panelChanged = () => {
     sidePanels?.layout();
+    refreshDock();
     wake();
   };
   presetEditor = createPresetEditor({
@@ -517,23 +549,31 @@ async function start() {
   const browserPanel = panelOf(document.getElementById('preset-browser'), presetBrowser);
   const editorPanel = panelOf(editorRoot, presetEditor);
   const referencePanel = panelOf(referenceRoot, presetReference);
-  sidePanels = createSidePanels({ panels: [editorPanel, referencePanel, browserPanel], closeOrder: [browserPanel, referencePanel, editorPanel] });
 
   settingsPanel = await createSettingsPanel({
     hud: document.getElementById('hud'),
     visualizers,
     sections: [
-      { id: 'audio', title: 'settings.sections.audio', schema: audioSettings, onChange: (settings) => engine.applySettings(settings) },
-      { id: 'player', title: 'settings.sections.player', schema: playerSettings, onChange: () => player?.applySettings() },
-      { id: 'water', title: 'settings.sections.water', schema: waterSettings },
-      { id: 'display', title: 'settings.sections.display', schema: DISPLAY_SCHEMA, onChange: () => quality?.applySettings() },
-      { id: 'autoSwitch', title: 'settings.sections.autoSwitch', schema: AUTO_SWITCH_SCHEMA },
+      { id: 'audio', tab: 'sound', card: 'audio', schema: audioSettings, onChange: (settings) => engine.applySettings(settings) },
+      { id: 'player', tab: 'player', card: 'player', schema: playerSettings, onChange: () => player?.applySettings() },
+      { id: 'water', tab: 'water', card: 'water', schema: waterSettings },
+      { id: 'autoSwitch', tab: 'switching', card: 'visualizers', schema: AUTO_SWITCH_SCHEMA },
+      { id: 'display', tab: 'picture', card: 'performance', schema: DISPLAY_SCHEMA, onChange: () => quality?.applySettings() },
+      { id: 'appearance', tab: 'general', card: 'appearance', schema: APPEARANCE_SCHEMA, onChange: (settings) => applyAccent(settings.accent) },
+    ],
+    actions: [
+      { tab: 'sound', card: 'audio', label: 'settings.audio.equalizer', hint: 'settings.hints.equalizer', button: 'settings.audio.openEqualizer', run: () => equalizer?.open || equalizer?.toggle() },
     ],
     onSelectVisualizer: (index) => activate(index),
     onPinChange: wake,
+    onOpenChange: () => {
+      sidePanels?.layout();
+      refreshDock();
+    },
     backup: backupActions(),
   });
   reportRestoredBackup();
+  applyAccent(settingsPanel.settingsFor('appearance', APPEARANCE_SCHEMA).accent);
 
   engine.applySettings(settingsPanel.settingsFor('audio', audioSettings));
   displaySettings = settingsPanel.settingsFor('display', DISPLAY_SCHEMA);
@@ -593,7 +633,10 @@ async function start() {
       return state && !state.unavailable ? { artist: state.artist, title: state.title } : null;
     },
     onFrameChange: layoutStage,
-    onChange: wake,
+    onChange: () => {
+      refreshDock();
+      wake();
+    },
   });
 
   // The water is a bonus: if WebGL 2 is missing, the rest keeps running without it.
@@ -615,9 +658,23 @@ async function start() {
   equalizer = await createEqualizerPanel({
     root: document.getElementById('equalizer'),
     engine,
-    onVisibilityChange: wake,
+    onVisibilityChange: () => {
+      sidePanels?.layout();
+      refreshDock();
+      wake();
+    },
   });
   document.getElementById('eq-close').addEventListener('click', () => equalizer.toggle());
+
+  // Settings, equalizer, editor, reference and preset browser stand side by side on the right, from right to left.
+  const settingsSheet = { element: document.getElementById('hud-menu'), isOpen: () => settingsPanel.open, close: () => settingsPanel.close() };
+  const equalizerSheet = panelOf(document.getElementById('equalizer'), equalizer);
+  sidePanels = createSidePanels({
+    panels: [settingsSheet, equalizerSheet, editorPanel, referencePanel, browserPanel],
+    closeOrder: [browserPanel, referencePanel, editorPanel, equalizerSheet, settingsSheet],
+  });
+  sidePanels.layout();
+  refreshDock();
 
   ensureAudioRunning();
   wake();

@@ -8,64 +8,132 @@
   <body>
     <main id="stage"></main>
 
-    <div id="hud">
-      <div id="hud-menu" hidden>
-        <label class="setting setting-select">
-          <span data-i18n="hud.visualizer">Visualizer</span>
-          <select id="hud-visualizer"></select>
-        </label>
-        <div id="hud-active-settings"></div>
-        <div id="hud-shared-settings"></div>
-      </div>
-      <div id="hud-header">
-        <div id="hud-title"></div>
-        <button id="hud-keys-toggle" class="hud-icon" type="button" aria-label="Key hints" data-i18n-aria-label="hud.keyHints" aria-pressed="true">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.500h12v7H2zM4.500 7h1M7.500 7h1M10.500 7h1M5 9.500h6" /></svg>
-        </button>
-        <button id="hud-menu-toggle" class="hud-icon" type="button" aria-label="Settings" title="Settings" data-i18n-aria-label="hud.settings" data-i18n-title="hud.settings" aria-expanded="false">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" /></svg>
-        </button>
-        <button id="hud-pin" class="hud-icon" type="button" aria-label="Pin menu" data-i18n-aria-label="hud.pinMenu" aria-pressed="false">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h4l-.5 4 2.5 2.5v1H4v-1L6.500 6zM8 9.500V14" /></svg>
-        </button>
-      </div>
-      <div id="hud-preset" hidden>
-        <button id="hud-prev" class="hud-icon hud-small" type="button" aria-label="Previous preset" title="Previous preset (←)" data-i18n-aria-label="hud.previousPreset" data-i18n-title="hud.previousPresetKey">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
-        </button>
-        <div id="hud-subtitle"></div>
-        <button id="hud-favorite" class="hud-icon hud-small hud-star" type="button" aria-label="Favourite" data-i18n-aria-label="hud.favorite" aria-pressed="false">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.2L8 11.5l-3.8 2 .7-4.2-3.1-3 4.3-.6z" /></svg>
-        </button>
-        <button id="hud-next" class="hud-icon hud-small" type="button" aria-label="Next preset" title="Next preset (→)" data-i18n-aria-label="hud.nextPreset" data-i18n-title="hud.nextPresetKey">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
-        </button>
-        <button id="hud-browse" class="hud-icon hud-small" type="button" aria-label="Choose preset" title="Choose preset (B)" data-i18n-aria-label="hud.choosePreset" data-i18n-title="hud.choosePresetKey" aria-expanded="false">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h7" /></svg>
-        </button>
-      </div>
-      <div id="hud-beat">
-        <span id="light-kick">Kick</span>
-        <span id="light-snare">Snare</span>
-        <span id="light-hat" data-i18n="hud.hat">Hi-hat</span>
-        <span id="hud-bpm">– BPM</span>
-        <span id="hud-section" title="Song section: calm, build-up, drop or normal" data-i18n-title="hud.sectionTitle">–</span>
-      </div>
-      <div id="hud-keys" aria-label="Keys" data-i18n-aria-label="hud.keys">
-        <span><kbd>V</kbd><span data-i18n="keys.visualizer">Visualizer</span></span>
-        <span><kbd>← →</kbd><span data-i18n="keys.preset">Preset</span></span>
-        <span><kbd>B</kbd><span data-i18n="keys.browser">Browser</span></span>
-        <span><kbd>M</kbd><span data-i18n="keys.editor">Editor</span></span>
-        <span><kbd>N</kbd><span data-i18n="keys.reference">Reference</span></span>
-        <span><kbd data-i18n="keys.spaceKey">Space</kbd><span data-i18n="keys.play">Play</span></span>
-        <span><kbd>E</kbd><span data-i18n="keys.equalizer">Equalizer</span></span>
-        <span><kbd>T</kbd><span data-i18n="keys.visconf">Visconf</span></span>
-        <span><kbd>R</kbd><span data-i18n="keys.clip">Clip</span></span>
-        <span><kbd>F</kbd><span data-i18n="keys.fullscreen">Full screen</span></span>
-        <span><kbd>D</kbd><span data-i18n="keys.debug">Debug</span></span>
-        <span><kbd>Alt</kbd><span data-i18n="keys.hide">Hide</span></span>
+    <!-- Dock at the bottom centre: media player, what is playing and the tools (ui/dock in visualizer.css). -->
+    <div id="dock">
+      <section id="player" class="at-bottom" aria-label="Media player" data-i18n-aria-label="player.label" hidden>
+        <div class="player-cover empty" aria-hidden="true"></div>
+        <div class="player-main">
+          <div class="player-text">
+            <div class="player-title"></div>
+            <div class="player-artist"></div>
+          </div>
+          <div class="player-progress-row">
+            <span class="player-elapsed">0:00</span>
+            <input class="player-progress" type="range" min="0" max="1000" value="0" aria-label="Position in the track" data-i18n-aria-label="player.position" />
+            <span class="player-total">0:00</span>
+          </div>
+          <p class="player-message" hidden></p>
+          <div class="player-volume-row">
+            <button class="player-mute" type="button" aria-label="Mute" title="Mute" data-i18n-aria-label="player.mute" data-i18n-title="player.mute" aria-pressed="false">
+              <svg class="icon-volume" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" /><path class="volume-waves" d="M11 5.500c1 .8 1 4.200 0 5M12.800 3.800c2 1.800 2 6.600 0 8.400" fill="none" /></svg>
+            </button>
+            <div class="player-volume-pop">
+              <input class="player-volume" type="range" min="0" max="100" step="1" value="100" aria-label="Volume" data-i18n-aria-label="player.volume" />
+              <output class="player-volume-value">100 %</output>
+            </div>
+          </div>
+        </div>
+        <div class="player-controls">
+          <button class="player-button" type="button" data-command="previous" aria-label="Previous" title="Previous" data-i18n-aria-label="player.previous" data-i18n-title="player.previous">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v10M13 3L6 8l7 5z" /></svg>
+          </button>
+          <button class="player-button player-toggle" type="button" data-command="toggle" aria-label="Play">
+            <svg class="icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z" /></svg>
+            <svg class="icon-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" /></svg>
+          </button>
+          <button class="player-button" type="button" data-command="next" aria-label="Next" title="Next" data-i18n-aria-label="player.next" data-i18n-title="player.next">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10M3 3l7 5-7 5z" /></svg>
+          </button>
+        </div>
+      </section>
+      <div id="hud">
+        <div class="dock-now">
+          <div class="dock-eyebrow">
+            <div id="hud-title"></div>
+            <div id="hud-beat">
+              <span id="light-kick">Kick</span>
+              <span id="light-snare">Snare</span>
+              <span id="light-hat" data-i18n="hud.hat">Hi-hat</span>
+              <span id="hud-bpm">– BPM</span>
+              <span id="hud-section" title="Song section: calm, build-up, drop or normal" data-i18n-title="hud.sectionTitle">–</span>
+            </div>
+          </div>
+          <div id="hud-preset" hidden>
+            <button id="hud-prev" class="hud-icon hud-small" type="button" aria-label="Previous preset" title="Previous preset (←)" data-i18n-aria-label="hud.previousPreset" data-i18n-title="hud.previousPresetKey">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
+            </button>
+            <div id="hud-subtitle"></div>
+            <button id="hud-favorite" class="hud-icon hud-small hud-star" type="button" aria-label="Favourite" data-i18n-aria-label="hud.favorite" aria-pressed="false">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.2L8 11.5l-3.8 2 .7-4.2-3.1-3 4.3-.6z" /></svg>
+            </button>
+            <button id="hud-next" class="hud-icon hud-small" type="button" aria-label="Next preset" title="Next preset (→)" data-i18n-aria-label="hud.nextPreset" data-i18n-title="hud.nextPresetKey">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="hud-header" class="dock-tools">
+          <button id="hud-browse" class="hud-icon" type="button" aria-label="Choose preset" title="Choose preset (B)" data-i18n-aria-label="hud.choosePreset" data-i18n-title="hud.choosePresetKey" aria-expanded="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.500" y="2.500" width="4.500" height="4.500" rx="1" /><rect x="9" y="2.500" width="4.500" height="4.500" rx="1" /><rect x="2.500" y="9" width="4.500" height="4.500" rx="1" /><rect x="9" y="9" width="4.500" height="4.500" rx="1" /></svg>
+          </button>
+          <button id="dock-equalizer" class="hud-icon" type="button" aria-label="Equalizer" title="Equalizer (E)" data-i18n-aria-label="dock.equalizer" data-i18n-title="dock.equalizerKey" aria-pressed="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.500v11M8 2.500v11M12 2.500v11" /><circle cx="4" cy="10" r="1.500" /><circle cx="8" cy="5.500" r="1.500" /><circle cx="12" cy="11" r="1.500" /></svg>
+          </button>
+          <button id="dock-clip" class="hud-icon" type="button" aria-label="Clip export" title="Clip export (R)" data-i18n-aria-label="dock.clip" data-i18n-title="dock.clipKey" aria-pressed="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.500" y="4" width="9" height="8" rx="2" /><path d="M10.500 7l4-2v6l-4-2" /></svg>
+          </button>
+          <button id="dock-visconf" class="hud-icon" type="button" aria-label="Visconf editor" title="Visconf editor (T)" data-i18n-aria-label="dock.visconf" data-i18n-title="dock.visconfKey" aria-pressed="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.500 8h1.500l1.500-4 2.500 8 2.500-10 2 8 1.500-2h1.500" /></svg>
+          </button>
+          <button id="dock-editor" class="hud-icon" type="button" aria-label="Preset editor" title="Preset editor (M)" data-i18n-aria-label="dock.editor" data-i18n-title="dock.editorKey" aria-pressed="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4.500L2.500 8 6 11.500M10 4.500L13.500 8 10 11.500" /></svg>
+          </button>
+          <button id="hud-menu-toggle" class="hud-icon" type="button" aria-label="Settings" title="Settings (,)" data-i18n-aria-label="hud.settings" data-i18n-title="hud.settingsKey" aria-controls="hud-menu" aria-expanded="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.200" /><path d="M8 1.800v1.700M8 12.500v1.700M1.800 8h1.700M12.500 8h1.700M3.600 3.600l1.200 1.200M11.200 11.200l1.200 1.200M3.600 12.400l1.200-1.200M11.200 4.800l1.200-1.200" /></svg>
+          </button>
+          <button id="dock-fullscreen" class="hud-icon" type="button" aria-label="Full screen" title="Full screen (F)" data-i18n-aria-label="dock.fullscreen" data-i18n-title="dock.fullscreenKey">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.500 6V2.500H6M13.500 6V2.500H10M2.500 10v3.500H6M13.500 10v3.500H10" /></svg>
+          </button>
+          <button id="hud-keys-toggle" class="hud-icon" type="button" aria-label="Key hints" data-i18n-aria-label="hud.keyHints" aria-pressed="true">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.500h12v7H2zM4.500 7h1M7.500 7h1M10.500 7h1M5 9.500h6" /></svg>
+          </button>
+          <button id="hud-pin" class="hud-icon" type="button" aria-label="Pin menu" data-i18n-aria-label="hud.pinMenu" aria-pressed="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h4l-.5 4 2.5 2.5v1H4v-1L6.500 6zM8 9.500V14" /></svg>
+          </button>
+        </div>
+        <div id="hud-keys" aria-label="Keys" data-i18n-aria-label="hud.keys">
+          <span><kbd>V</kbd><span data-i18n="keys.visualizer">Visualizer</span></span>
+          <span><kbd>← →</kbd><span data-i18n="keys.preset">Preset</span></span>
+          <span><kbd>B</kbd><span data-i18n="keys.browser">Browser</span></span>
+          <span><kbd>M</kbd><span data-i18n="keys.editor">Editor</span></span>
+          <span><kbd>N</kbd><span data-i18n="keys.reference">Reference</span></span>
+          <span><kbd data-i18n="keys.spaceKey">Space</kbd><span data-i18n="keys.play">Play</span></span>
+          <span><kbd>E</kbd><span data-i18n="keys.equalizer">Equalizer</span></span>
+          <span><kbd>T</kbd><span data-i18n="keys.visconf">Visconf</span></span>
+          <span><kbd>R</kbd><span data-i18n="keys.clip">Clip</span></span>
+          <span><kbd>F</kbd><span data-i18n="keys.fullscreen">Full screen</span></span>
+          <span><kbd>,</kbd><span data-i18n="keys.settings">Settings</span></span>
+          <span><kbd>D</kbd><span data-i18n="keys.debug">Debug</span></span>
+          <span><kbd>Alt</kbd><span data-i18n="keys.hide">Hide</span></span>
+          <span><kbd>?</kbd><span data-i18n="keys.keys">Key hints</span></span>
+        </div>
       </div>
     </div>
+
+    <!-- Settings: a sheet on the right with tabs and a search over all settings (ui/settings-panel.js). -->
+    <aside id="hud-menu" class="sheet" aria-labelledby="settings-heading" hidden>
+      <header class="sheet-head">
+        <h2 id="settings-heading" data-i18n="hud.settings">Settings</h2>
+        <button id="settings-close" class="sheet-icon" type="button" aria-label="Close settings" title="Close (Esc)" data-i18n-aria-label="settings.close" data-i18n-title="settings.closeTitle">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </header>
+      <label class="settings-search">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.500" /><path d="M10.500 10.500L14 14" /></svg>
+        <input id="settings-search" type="search" placeholder="Search settings" aria-label="Search settings" data-i18n-placeholder="settings.search" data-i18n-aria-label="settings.search" />
+      </label>
+      <div id="settings-tabs" role="tablist" aria-label="Settings" data-i18n-aria-label="hud.settings"></div>
+      <div id="settings-body"></div>
+    </aside>
 
     <section id="debug" aria-label="Debug" hidden>
       <h2>Debug <span data-i18n="debug.heading">D closes · explained in docs/debug.md</span></h2>
@@ -78,45 +146,6 @@
       <dl class="debug-values"></dl>
     </section>
 
-    <section id="player" class="at-bottom" aria-label="Media player" data-i18n-aria-label="player.label" hidden>
-      <button class="player-pin" type="button" aria-label="Pin player" data-i18n-aria-label="player.pin" aria-pressed="false">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h4l-.5 4 2.5 2.5v1H4v-1L6.500 6zM8 9.500V14" /></svg>
-      </button>
-      <div class="player-cover empty" aria-hidden="true"></div>
-      <div class="player-main">
-        <div class="player-text">
-          <div class="player-title"></div>
-          <div class="player-artist"></div>
-        </div>
-        <div class="player-progress-row">
-          <span class="player-elapsed">0:00</span>
-          <input class="player-progress" type="range" min="0" max="1000" value="0" aria-label="Position in the track" data-i18n-aria-label="player.position" />
-          <span class="player-total">0:00</span>
-        </div>
-        <p class="player-message" hidden></p>
-        <div class="player-volume-row">
-          <button class="player-mute" type="button" aria-label="Mute" title="Mute" data-i18n-aria-label="player.mute" data-i18n-title="player.mute" aria-pressed="false">
-            <svg class="icon-volume" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" /><path class="volume-waves" d="M11 5.500c1 .8 1 4.200 0 5M12.800 3.800c2 1.800 2 6.600 0 8.400" fill="none" /></svg>
-          </button>
-          <div class="player-volume-pop">
-            <input class="player-volume" type="range" min="0" max="100" step="1" value="100" aria-label="Volume" data-i18n-aria-label="player.volume" />
-            <output class="player-volume-value">100 %</output>
-          </div>
-        </div>
-      </div>
-      <div class="player-controls">
-        <button class="player-button" type="button" data-command="previous" aria-label="Previous" title="Previous" data-i18n-aria-label="player.previous" data-i18n-title="player.previous">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3v10M13 3L6 8l7 5z" /></svg>
-        </button>
-        <button class="player-button player-toggle" type="button" data-command="toggle" aria-label="Play">
-          <svg class="icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z" /></svg>
-          <svg class="icon-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" /></svg>
-        </button>
-        <button class="player-button" type="button" data-command="next" aria-label="Next" title="Next" data-i18n-aria-label="player.next" data-i18n-title="player.next">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3v10M3 3l7 5-7 5z" /></svg>
-        </button>
-      </div>
-    </section>
 
     <section id="preset-editor" class="preset-editor" aria-label="Preset editor" data-i18n-aria-label="editor.label" hidden>
       <header>
