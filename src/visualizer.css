@@ -1,6 +1,23 @@
 :root {
   color-scheme: dark;
   font-family: system-ui, sans-serif;
+  /* Design tokens. --accent and --accent-ink are set from the settings (Appearance › Accent colour). */
+  --accent: #ff4fd8;
+  --accent-ink: #0b0914;
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --glass: rgb(14 12 22 / 78%);
+  --glass-blur: blur(24px) saturate(1.4);
+  --line: rgb(255 255 255 / 9%);
+  --line-strong: rgb(255 255 255 / 16%);
+  --fill: rgb(255 255 255 / 6%);
+  --fill-hover: rgb(255 255 255 / 11%);
+  --text: #f4f2f8;
+  --text-2: rgb(244 242 248 / 68%);
+  --text-3: rgb(244 242 248 / 46%);
+  --radius-control: 10px;
+  --radius-surface: 18px;
+  --shadow: 0 18px 50px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 30%);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 html,
@@ -53,7 +70,7 @@ body.menus-hidden {
   cursor: none;
 }
 
-body.menus-hidden :is(#hud, #debug, #player, #preset-browser, .preset-editor, #equalizer, #visconf, #visconf-badge, #clip, #clip-badge, #status) {
+body.menus-hidden :is(#hud, #hud-menu, #debug, #player, #preset-browser, .preset-editor, #equalizer, #visconf, #visconf-badge, #clip, #clip-badge, #status) {
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
@@ -69,12 +86,14 @@ body.idle {
   left: 24px;
   bottom: 24px;
   box-sizing: border-box;
-  width: min(352px, calc(100vw - 48px)); /* as wide as the menu; the menu sets the width */
+  width: min(352px, calc(100vw - 48px));
   padding: 12px 16px;
-  border-radius: 12px;
-  color: #fff;
-  background: rgb(5 3 15 / 65%);
-  backdrop-filter: blur(8px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  color: var(--text);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow);
   transition: opacity 0.4s;
 }
 
@@ -83,94 +102,493 @@ body.idle #hud:not(.pinned) {
   pointer-events: none;
 }
 
-#hud-menu {
-  max-height: calc(100vh - 340px); /* room for title, beat display and key hints below */
-  overflow-y: auto;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgb(255 255 255 / 15%);
+/* Settings sheet on the right: head, search, tabs, cards. Without mouse movement it hides like the HUD, unless pinned. */
+.sheet {
+  position: fixed;
+  z-index: 6;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  box-sizing: border-box;
+  display: flex;
+  width: min(400px, calc(100vw - 32px));
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  color: var(--text);
+  font-size: 14px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  transition: opacity 0.4s, translate 0.35s var(--ease);
 }
 
-#hud-menu[hidden] {
+.sheet[hidden] {
   display: none;
 }
 
-#hud-menu h3 {
-  margin: 12px 0 2px;
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0.8;
+@starting-style {
+  .sheet {
+    opacity: 0;
+    translate: 24px 0;
+  }
+}
+
+body.idle #hud-menu:not(.pinned) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px 10px 18px;
+}
+
+.sheet-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.sheet-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  padding: 7px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--text-2);
+  background: none;
+  cursor: pointer;
+}
+
+.sheet-icon:hover {
+  color: var(--text);
+  background: var(--fill-hover);
+}
+
+.sheet-icon svg,
+.settings-search svg,
+.settings-tab svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings-search {
+  position: relative;
+  display: block;
+  margin: 0 14px 10px;
+}
+
+.settings-search svg {
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.settings-search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font: inherit;
+  background: var(--fill);
+  outline: none;
+}
+
+.settings-search input:focus-visible {
+  border-color: var(--accent);
+}
+
+#settings-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 14px 12px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.settings-tab {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 0 6px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11.5px;
+  background: none;
+  cursor: pointer;
+}
+
+.settings-tab svg {
+  width: 17px;
+  height: 17px;
+}
+
+.settings-tab span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-tab:hover {
+  color: var(--text);
+}
+
+.settings-tab[aria-selected='true'] {
+  color: var(--text);
+  background: var(--fill-hover);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.settings-tab[aria-selected='true'] svg {
+  color: var(--accent);
+}
+
+#settings-body {
+  flex: 1;
+  padding: 0 14px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.settings-panel[hidden],
+.settings-card[hidden],
+.setting[hidden] {
+  display: none;
+}
+
+.settings-card {
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--fill);
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 2px;
+}
+
+.settings-card h3 {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* While searching, every card says which tab it belongs to. */
+.settings-card-where {
+  display: none;
+}
+
+.searching .settings-card-where {
+  display: inline;
+}
+
+.settings-reset {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-3);
+  font: inherit;
+  font-size: 12px;
+  background: none;
+  cursor: pointer;
+}
+
+.settings-reset:hover {
+  color: var(--text);
+  background: var(--fill-hover);
+}
+
+.settings-empty {
+  margin: 32px 0;
+  color: var(--text-2);
+  text-align: center;
 }
 
 .setting {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 12px;
-  padding: 5px 0;
-  font-size: 13px;
+  gap: 6px 14px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
   cursor: pointer;
 }
 
-.setting output {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.75;
+.settings-card-head + .setting {
+  border-top: 0;
 }
 
+.setting-segmented,
+.setting-color,
+.setting-backup {
+  grid-template-columns: minmax(0, 1fr);
+  cursor: default;
+}
+
+.setting-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+}
+
+/* A dot marks values that differ from the default. */
+.setting.changed .setting-label::after {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  content: '';
+}
+
+.setting-hint {
+  grid-column: 1 / -1;
+  margin-top: -2px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.setting.inactive {
+  opacity: 0.45;
+}
+
+.setting output {
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Slider: a thin track filled with the accent up to the value (--fill), a white knob. */
 .setting input[type='range'] {
   grid-column: 1 / -1;
   width: 100%;
+  height: 20px;
   margin: 0;
-  accent-color: #ff4fd8;
+  background: none;
+  appearance: none;
+  cursor: pointer;
 }
 
-.setting input[type='checkbox'] {
-  accent-color: #4fd8ff;
+.setting input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent) var(--fill, 50%), rgb(255 255 255 / 16%) var(--fill, 50%));
+}
+
+.setting input[type='range']::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 50%);
+  appearance: none;
+}
+
+/* Switch instead of a checkbox. */
+.setting input.switch {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 18%);
+  appearance: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.setting input.switch::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  content: '';
+  transition: translate 0.2s var(--ease);
+}
+
+.setting input.switch:checked {
+  background: var(--accent);
+}
+
+.setting input.switch:checked::after {
+  translate: 16px 0;
 }
 
 .setting select {
-  max-width: 170px;
-  padding: 3px 6px;
-  border: 0;
-  border-radius: 6px;
-  color: #fff;
+  max-width: 200px;
+  height: 32px;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
   font: inherit;
-  background: rgb(255 255 255 / 12%);
-}
-
-.setting-backup {
-  padding: 4px 0;
   font-size: 13px;
+  background: rgb(0 0 0 / 28%) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23aaa' stroke-width='1.6'%3E%3Cpath d='M3 4.500l3 3 3-3'/%3E%3C/svg%3E") right 10px center no-repeat;
+  appearance: none;
+  cursor: pointer;
 }
 
-.setting-backup-buttons {
+.setting select option {
+  background: #1b1a24;
+}
+
+/* Two to four choices side by side. */
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: rgb(0 0 0 / 28%);
+}
+
+.segmented button {
+  min-width: 0;
+  flex: 1;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.segmented button:hover {
+  color: var(--text);
+}
+
+.segmented button[aria-checked='true'] {
+  color: var(--text);
+  font-weight: 600;
+  background: rgb(255 255 255 / 14%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+}
+
+.setting-swatches {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.setting-button {
-  padding: 4px 10px;
+.swatch,
+.swatch-custom {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 25%);
+  cursor: pointer;
+}
+
+.swatch[aria-pressed='true'],
+.swatch-custom.chosen {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.swatch-custom {
   border: 0;
-  border-radius: 6px;
-  color: #fff;
+  background: conic-gradient(#ff4f6d, #ffd84f, #3ee0a1, #4fd8ff, #a78bfa, #ff4fd8, #ff4f6d);
+  appearance: none;
+}
+
+.swatch-custom::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.swatch-custom::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.swatch-custom.chosen::-webkit-color-swatch {
+  opacity: 1;
+}
+
+.setting-backup-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setting-button {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  color: var(--text);
   font: inherit;
-  background: rgb(255 255 255 / 12%);
+  font-size: 13px;
+  font-weight: 550;
+  background: var(--fill);
   cursor: pointer;
 }
 
 .setting-button:hover {
-  background: rgb(255 255 255 / 20%);
+  background: var(--fill-hover);
 }
 
 .setting-button.danger {
-  background: rgb(220 50 70 / 80%);
+  border-color: transparent;
+  background: rgb(220 50 70 / 85%);
 }
 
 .setting-backup-message {
-  margin: 6px 0 0;
-  font-size: 12px;
-  opacity: 0.75;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 .setting-custom-wrap {
@@ -187,21 +605,62 @@ body.idle #hud:not(.pinned) {
 
 .setting-custom {
   width: 72px;
-  padding: 3px 6px;
-  border: 0;
-  border-radius: 6px;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
   font: inherit;
+  font-size: 13px;
   text-align: right;
+  background: rgb(0 0 0 / 28%);
 }
 
 .setting-unit {
-  opacity: 0.7;
+  color: var(--text-2);
 }
 
-.setting select option {
-  background: #16102c;
+.settings-more summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 13px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.settings-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-more summary::before {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: '';
+  rotate: -45deg;
+  transition: rotate 0.2s;
+}
+
+.settings-more[open] summary::before {
+  rotate: 45deg;
+}
+
+.sheet :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .setting input.switch,
+  .setting input.switch::after {
+    transition: none;
+  }
 }
 
 #hud-header {
@@ -235,8 +694,13 @@ body.idle #hud:not(.pinned) {
   transition: transform 0.15s;
 }
 
+#hud-menu-toggle[aria-expanded='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
 #hud-menu-toggle[aria-expanded='true'] svg {
-  transform: rotate(180deg);
+  transform: rotate(45deg);
 }
 
 /* Key hints switched off: icon fainter. */
@@ -245,8 +709,8 @@ body.idle #hud:not(.pinned) {
 }
 
 #hud-pin[aria-pressed='true'] {
-  color: #05030f;
-  background: #4fd8ff;
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
 /* Without mouse movement, a pinned menu only keeps the display; the icons disappear. */
@@ -311,8 +775,8 @@ body.idle .hud-icon {
 }
 
 #hud-browse[aria-expanded='true'] {
-  color: #05030f;
-  background: #4fd8ff;
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
 #hud-beat {
@@ -457,7 +921,7 @@ kbd {
 }
 
 #eq-enabled {
-  accent-color: #4fd8ff;
+  accent-color: var(--accent);
 }
 
 #eq-close {
@@ -503,7 +967,7 @@ kbd {
 
 #eq-bass input {
   width: 100%;
-  accent-color: #ff4fd8;
+  accent-color: var(--accent);
 }
 
 #eq-bass output {
@@ -536,7 +1000,7 @@ kbd {
   margin: 0;
   writing-mode: vertical-lr;
   direction: rtl;
-  accent-color: #ff4fd8;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -559,8 +1023,8 @@ kbd {
 }
 
 #eq-presets button.active {
-  color: #05030f;
-  background: #4fd8ff;
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
 #equalizer button:focus-visible,
@@ -756,7 +1220,7 @@ kbd {
 }
 
 .pb-entry.playing {
-  box-shadow: inset 3px 0 #ff4fd8;
+  box-shadow: inset 3px 0 var(--accent);
 }
 
 .pb-select {
@@ -962,8 +1426,8 @@ body.idle #player:not(.pinned) {
 }
 
 .player-pin[aria-pressed='true'] {
-  color: #05030f;
-  background: #4fd8ff;
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
 .player-pin:focus-visible {
@@ -1286,12 +1750,6 @@ body.idle .player-pin {
   pointer-events: none;
 }
 
-/* If the settings menu is open and visible, the debug view moves next to it on the right. In narrow windows as far
-   as possible. When the menu hides without a pin, it comes back. */
-body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
-  left: max(16px, min(392px, calc(100vw - 396px)));
-}
-
 #debug[hidden] {
   display: none;
 }
@@ -1349,7 +1807,7 @@ body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
 .debug-limit input {
   width: 100%;
   margin: 0;
-  accent-color: #4fd8ff;
+  accent-color: var(--accent);
 }
 
 .debug-limit output {
@@ -1469,7 +1927,7 @@ body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
 
 .pe-tab[aria-selected='true'] {
   color: #fff;
-  border-bottom-color: #4fd8ff;
+  border-bottom-color: var(--accent);
 }
 
 .pe-tab.has-error::after {
@@ -1563,8 +2021,8 @@ body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
 }
 
 .pe-item[aria-pressed='true'] {
-  background: rgb(79 216 255 / 22%);
-  border-color: #4fd8ff;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
 }
 
 .pe-item.has-error::after {
@@ -1667,7 +2125,7 @@ body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
 
 .pe-textarea::selection {
   color: transparent;
-  background: rgb(79 216 255 / 30%);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 /* Colours only, no italics or bold: the text field above is set in regular. Other font styles have different
@@ -1681,7 +2139,7 @@ body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
 }
 
 .tk-function {
-  color: #4fd8ff;
+  color: var(--accent);
 }
 
 .tk-variable {
@@ -1830,7 +2288,7 @@ body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
   padding: 7px 10px;
   border-radius: 8px;
   font-size: 12px;
-  background: rgb(79 216 255 / 12%);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .pe-status[data-kind='pending'] {
@@ -1892,7 +2350,7 @@ body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
 }
 
 .pe-template:hover {
-  border-color: #4fd8ff;
+  border-color: var(--accent);
 }
 
 .pe-template-name {
@@ -2542,9 +3000,9 @@ body:has(#hud-menu:not([hidden])):is(:not(.idle), :has(#hud.pinned)) #debug {
 }
 
 .clip-format.selected {
-  border-color: #4fd8ff;
-  color: #05030f;
-  background: #4fd8ff;
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent);
 }
 
 .clip-format:disabled {

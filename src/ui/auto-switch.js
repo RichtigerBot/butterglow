@@ -24,6 +24,7 @@ export function autoSwitchSettingsFor(visualizers) {
     },
     {
       id: 'minSeconds',
+      when: (settings) => settings.mode !== 'off',
       label: 'settings.autoSwitch.minSeconds',
       type: 'select',
       default: 20,
@@ -37,7 +38,9 @@ export function autoSwitchSettingsFor(visualizers) {
     },
     {
       id: 'maxSeconds',
+      when: (settings) => settings.mode !== 'off',
       label: 'settings.autoSwitch.maxSeconds',
+      hint: 'settings.hints.maxSeconds',
       type: 'select',
       default: 0,
       options: [
@@ -49,6 +52,7 @@ export function autoSwitchSettingsFor(visualizers) {
     },
     {
       id: 'dropTransition',
+      when: (settings) => settings.mode !== 'off',
       label: 'settings.autoSwitch.dropTransition',
       type: 'select',
       default: 'short',
@@ -57,7 +61,7 @@ export function autoSwitchSettingsFor(visualizers) {
         { value: 'short', label: 'settings.autoSwitch.short' },
       ],
     },
-    ...visualizers.map((visualizer) => ({ id: `use-${visualizer.id}`, label: () => t('settings.autoSwitch.use', { name: visualizer.name }), type: 'toggle', default: true })),
+    ...visualizers.map((visualizer) => ({ id: `use-${visualizer.id}`, label: () => t('settings.autoSwitch.use', { name: visualizer.name }), type: 'toggle', default: true, when: (settings) => settings.mode !== 'off' })),
   ];
 }
 

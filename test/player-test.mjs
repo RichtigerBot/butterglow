@@ -209,10 +209,9 @@ try {
   // "When the music stops": the Milkdrop picture stands still while the tab is paused, and goes on afterwards.
   const whenStopped = (value) =>
     page.evaluate((choice) => {
-      const select = document.querySelector('#hud-active-settings [data-setting="milkdrop.whenStopped"] select');
-      select.value = choice;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      return Boolean(select);
+      const button = document.querySelector(`#hud-menu [data-setting="milkdrop.whenStopped"] button[data-value="${choice}"]`);
+      button.click();
+      return Boolean(button);
     }, value);
   const stillness = async () => {
     await sleep(2500); // the player asks the tab once per second
@@ -299,10 +298,7 @@ try {
   await sleep(800);
   const iconClosedAgain = await volumeLook();
   const setVolumeLook = (value) =>
-    page.$eval('[data-setting="player.volume"] select', (select, value) => {
-      select.value = value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }, value);
+    page.$eval(`[data-setting="player.volume"] button[data-value="${value}"]`, (button) => button.click());
   await setVolumeLook('bar');
   await sleep(300);
   const bar = await volumeLook();
@@ -336,10 +332,10 @@ try {
   await page.setViewport({ width: 1280, height: 720 });
   await sleep(300);
   await page.click('#hud-menu-toggle');
-  const select = await page.$$eval('#hud-shared-settings select', (selects) =>
+  const select = await page.$$eval('#hud-menu select', (selects) =>
     selects.findIndex((element) => [...element.options].some((option) => option.value === 'right')),
   );
-  const selects = await page.$$('#hud-shared-settings select');
+  const selects = await page.$$('#hud-menu select');
   await selects[select].select('right');
   await sleep(300);
   const right = await box();

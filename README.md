@@ -20,9 +20,10 @@ with a 10-band equalizer you can actually hear.
 - **Clip export** – record the visualizer with the sound as a video, in 9:16, 16:9, 1:1 or 4:5 up to 4K, as MP4
   or WebM.
 - **Quality levels** – runs on weaker graphics cards, with a debug view for frame times.
+- **Clear settings** – grouped in tabs with a search over all of them, and an accent colour of your choice.
 
-The user interface is available in English and German. It follows the browser language; you can change it in the menu
-under **Language**.
+The user interface is available in English and German. It follows the browser language; you can change it in the settings
+under **General › Language**.
 
 ## Installation
 
@@ -76,6 +77,7 @@ silent tab and shows a hint.
 | `E` | Equalizer |
 | `R` | Clip export |
 | `F` | Full screen |
+| `,` | Settings |
 | `D` | Debug view |
 | `Alt` | Hide the overlay |
 

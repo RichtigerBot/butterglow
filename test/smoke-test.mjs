@@ -102,8 +102,8 @@ try {
   const lookahead = await page.evaluate(async () => {
     const { engine } = app;
     const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-    const volume = document.querySelector('#hud-shared-settings [data-setting="audio.volume"] input');
-    const mode = [...document.querySelectorAll('#hud-shared-settings select')].find((select) => [...select.options].some((option) => option.value === '0.5'));
+    const volume = document.querySelector('#hud-menu [data-setting="audio.volume"] input');
+    const mode = [...document.querySelectorAll('#hud-menu select')].find((select) => [...select.options].some((option) => option.value === '0.5'));
     volume.value = '50';
     volume.dispatchEvent(new Event('input', { bubbles: true }));
     mode.value = '0.5';
@@ -142,7 +142,7 @@ try {
       element.dispatchEvent(new Event('change', { bubbles: true }));
     };
     const title = () => document.getElementById('hud-title').textContent;
-    const mode = document.querySelector('#hud-shared-settings [data-setting="autoSwitch.mode"] select');
+    const mode = document.querySelector('#hud-menu [data-setting="autoSwitch.mode"] select');
     choose(mode, 'drop');
     const before = title();
     app.autoSwitch.noteSwitch(performance.now() / 1000 - 100); // as if the last switch was long ago
@@ -163,9 +163,9 @@ try {
   // Language: the menu switches to German at once, without a reload, and the choice survives a new window.
   const texts = () => ({
     lang: document.documentElement.lang,
-    volume: document.querySelector('#hud-shared-settings [data-setting="audio.volume"]').firstChild.textContent,
+    volume: document.querySelector('#hud-menu [data-setting="audio.volume"]').firstChild.textContent,
     browserKey: document.querySelector('[data-i18n="keys.browser"]').textContent,
-    neonOption: document.querySelector('#hud-visualizer option[value="1"]')?.textContent,
+    neonOption: document.querySelector('#hud-visualizer [data-value="1"]')?.textContent,
     audioRunning: app.engine.context.state === 'running',
   });
   const switchTo = (language) => {
@@ -794,7 +794,9 @@ try {
     const menu = document.getElementById('hud-menu');
     const wasClosed = menu.hidden;
     if (wasClosed) document.getElementById('hud-menu-toggle').click(); // the number field can only be focused while visible
-    const select = [...document.querySelectorAll('#hud-active-settings select')].find((entry) => [...entry.options].some((option) => option.value === 'custom'));
+    const tabBefore = document.querySelector('.settings-tab[aria-selected="true"]');
+    document.querySelector('.settings-tab[data-tab="switching"]').click();
+    const select = [...document.querySelectorAll('#hud-menu select')].find((entry) => [...entry.options].some((option) => option.value === 'custom'));
     select.value = 'custom';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise((done) => setTimeout(done, 50));
@@ -808,6 +810,7 @@ try {
     const changed = app.active.presetName !== before;
     select.value = '0';
     select.dispatchEvent(new Event('change', { bubbles: true }));
+    tabBefore?.click();
     if (wasClosed) document.getElementById('hud-menu-toggle').click();
     return { shown, focused, changed, hiddenAgain: number.closest('.setting-custom-wrap').hidden };
   });
@@ -892,7 +895,7 @@ try {
     JSON.stringify(debugView.values),
   );
 
-  // The debug view sits top left and only moves aside when the settings menu is open.
+  // The debug view sits top left and stays there: the settings open on the right.
   const debugLeft = async () => {
     await page.mouse.move(500, 100 + Math.random() * 50);
     await sleep(500);
@@ -904,7 +907,7 @@ try {
   await page.click('#hud-menu-toggle');
   const openLeft = await debugLeft();
   if (!menuWasOpen) await page.click('#hud-menu-toggle');
-  check('Debug view only moves aside for the open settings menu', closedLeft === 16 && openLeft > 300, JSON.stringify({ closedLeft, openLeft }));
+  check('Debug view stays top left, also with the settings open', closedLeft === 16 && openLeft === 16, JSON.stringify({ closedLeft, openLeft }));
 
   // Frame limit: 15 keeps the frame rate at 15, unlimited runs without vsync, closing switches back.
   const setLimit = (index) =>
@@ -925,7 +928,7 @@ try {
   // Milkdrop's own frame rate (here 30) is ignored while the debug view is open, so "FPS" counts frames really drawn.
   const countDraws = () =>
     page.evaluate(async () => {
-      const select = document.querySelector('#hud-active-settings [data-setting="milkdrop.frameRate"] select');
+      const select = document.querySelector('#hud-menu [data-setting="milkdrop.frameRate"] select');
       select.value = '30';
       select.dispatchEvent(new Event('change', { bubbles: true }));
       const counts = { drawn: 0, skipped: 0 };
@@ -969,7 +972,7 @@ try {
   // Quality: Low halves the resolution, High restores it.
   await page.click('#hud-menu-toggle');
   const qualitySelect = await page.evaluateHandle(() =>
-    [...document.querySelectorAll('#hud-shared-settings select')].find((select) => [...select.options].some((option) => option.value === 'lowest')),
+    [...document.querySelectorAll('#hud-menu select')].find((select) => [...select.options].some((option) => option.value === 'lowest')),
   );
   await qualitySelect.select('low');
   await sleep(300);
@@ -1001,10 +1004,12 @@ try {
   check('Without pin the menu disappears after 3 seconds', hud.idle && !hud.hudVisible && !hud.pinVisible, JSON.stringify(hud));
   // Open dropdown (focused select): the menu stays until a choice is made.
   await page.mouse.move(600, 215);
-  await page.$eval('#hud-visualizer', (select) => select.focus());
+  await page.click('.settings-tab[data-tab="picture"]');
+  await page.mouse.move(600, 216);
+  await page.$eval('[data-setting="display.quality"] select', (select) => select.focus());
   await sleep(3800);
   const withDropdown = await hudState();
-  await page.$eval('#hud-visualizer', (select) => select.blur());
+  await page.$eval('[data-setting="display.quality"] select', (select) => select.blur());
   await sleep(3500);
   const afterDropdown = await hudState();
   check(
@@ -1061,7 +1066,7 @@ try {
       return !document.getElementById('water').hidden;
     };
     const toggle = (checked) => {
-      const input = document.querySelector('#hud-active-settings [data-setting="milkdrop.water"] input');
+      const input = document.querySelector('#hud-menu [data-setting="milkdrop.water"] input');
       input.checked = checked;
       input.dispatchEvent(new Event('change', { bubbles: true }));
     };
@@ -1207,13 +1212,13 @@ try {
   await page.evaluate(() => {
     app.water.settings.preset = 'lively';
   });
-  const presetOptions = await page.$$eval('#hud-shared-settings [data-setting="water.preset"] option', (options) => options.map((option) => option.value));
+  const presetOptions = await page.$$eval('#hud-menu [data-setting="water.preset"] button', (buttons) => buttons.map((button) => button.dataset.value));
   check(
     'Menu offers all three water presets',
     ['lively', 'ripples', 'classic'].every((name) => presetOptions.includes(name)),
     presetOptions.join(', '),
   );
-  check('Menu has the strength slider', await page.$$eval('#hud-shared-settings [data-setting="water.strength"] input', (inputs) => inputs.length === 1));
+  check('Menu has the strength slider', await page.$$eval('#hud-menu [data-setting="water.strength"] input', (inputs) => inputs.length === 1));
   await page.keyboard.press('v');
   await page.waitForFunction(() => document.getElementById('hud-title').textContent === 'Milkdrop');
   await sleep(800);
@@ -1499,7 +1504,7 @@ try {
         return original.call(URL, blob);
       };
     }, MILK);
-    const backupButton = (selector) => bkPage.evaluate((css) => document.querySelector(`#hud-shared-settings .setting-backup ${css}`).click(), selector);
+    const backupButton = (selector) => bkPage.evaluate((css) => document.querySelector(`#hud-menu .setting-backup ${css}`).click(), selector);
     await backupButton('.setting-backup-buttons button:nth-child(1)');
     await bkPage.waitForFunction(() => window.backupBlobs.length > 0, { timeout: 10000 }).catch(() => {});
     await sleep(300);
@@ -1523,12 +1528,12 @@ try {
     writeFileSync(backupPath, exported.text ?? '');
     const broken = resolve('test-output/backup-broken.json');
     writeFileSync(broken, '{"kind":"butterglow-backup","version":1,"storage":[]}');
-    const input = await bkPage.$('#hud-shared-settings .setting-backup input[type="file"]');
+    const input = await bkPage.$('#hud-menu .setting-backup input[type="file"]');
     await input.uploadFile(broken);
     await sleep(500);
     const refused = await bkPage.evaluate(async () => ({ message: document.querySelector('.setting-backup-message').textContent, still: (await chrome.storage.local.get('afterBackup')).afterBackup }));
     check('A broken backup is refused and changes nothing', /damaged/.test(refused.message) && refused.still === 1, JSON.stringify(refused));
-    await (await bkPage.$('#hud-shared-settings .setting-backup input[type="file"]')).uploadFile(backupPath);
+    await (await bkPage.$('#hud-menu .setting-backup input[type="file"]')).uploadFile(backupPath);
     await sleep(500);
     const summary = await bkPage.$eval('.setting-backup-message', (element) => element.textContent);
     await Promise.all([bkPage.waitForNavigation({ timeout: 30000 }), backupButton('.danger')]);
@@ -1560,7 +1565,7 @@ try {
     await sizePage.goto(`${baseUrl}?demo=1`);
     await sizePage.waitForFunction(() => document.getElementById('hud-title').textContent === 'Milkdrop', { timeout: 60000 });
     const milkdropWater = (checked) =>
-      sizePage.$eval('#hud-active-settings [data-setting="milkdrop.water"] input', (input, value) => {
+      sizePage.$eval('#hud-menu [data-setting="milkdrop.water"] input', (input, value) => {
         input.checked = value;
         input.dispatchEvent(new Event('change', { bubbles: true }));
       }, checked);

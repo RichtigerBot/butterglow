@@ -9,21 +9,13 @@
     <main id="stage"></main>
 
     <div id="hud">
-      <div id="hud-menu" hidden>
-        <label class="setting setting-select">
-          <span data-i18n="hud.visualizer">Visualizer</span>
-          <select id="hud-visualizer"></select>
-        </label>
-        <div id="hud-active-settings"></div>
-        <div id="hud-shared-settings"></div>
-      </div>
       <div id="hud-header">
         <div id="hud-title"></div>
         <button id="hud-keys-toggle" class="hud-icon" type="button" aria-label="Key hints" data-i18n-aria-label="hud.keyHints" aria-pressed="true">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.500h12v7H2zM4.500 7h1M7.500 7h1M10.500 7h1M5 9.500h6" /></svg>
         </button>
-        <button id="hud-menu-toggle" class="hud-icon" type="button" aria-label="Settings" title="Settings" data-i18n-aria-label="hud.settings" data-i18n-title="hud.settings" aria-expanded="false">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" /></svg>
+        <button id="hud-menu-toggle" class="hud-icon" type="button" aria-label="Settings" title="Settings (,)" data-i18n-aria-label="hud.settings" data-i18n-title="hud.settingsKey" aria-controls="hud-menu" aria-expanded="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.200" /><path d="M8 1.800v1.700M8 12.500v1.700M1.800 8h1.700M12.500 8h1.700M3.600 3.600l1.200 1.200M11.200 11.200l1.200 1.200M3.600 12.400l1.200-1.200M11.200 4.800l1.200-1.200" /></svg>
         </button>
         <button id="hud-pin" class="hud-icon" type="button" aria-label="Pin menu" data-i18n-aria-label="hud.pinMenu" aria-pressed="false">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2h4l-.5 4 2.5 2.5v1H4v-1L6.500 6zM8 9.500V14" /></svg>
@@ -62,10 +54,27 @@
         <span><kbd>T</kbd><span data-i18n="keys.visconf">Visconf</span></span>
         <span><kbd>R</kbd><span data-i18n="keys.clip">Clip</span></span>
         <span><kbd>F</kbd><span data-i18n="keys.fullscreen">Full screen</span></span>
+        <span><kbd>,</kbd><span data-i18n="keys.settings">Settings</span></span>
         <span><kbd>D</kbd><span data-i18n="keys.debug">Debug</span></span>
         <span><kbd>Alt</kbd><span data-i18n="keys.hide">Hide</span></span>
       </div>
     </div>
+
+    <!-- Settings: a sheet on the right with tabs and a search over all settings (ui/settings-panel.js). -->
+    <aside id="hud-menu" class="sheet" aria-labelledby="settings-heading" hidden>
+      <header class="sheet-head">
+        <h2 id="settings-heading" data-i18n="hud.settings">Settings</h2>
+        <button id="settings-close" class="sheet-icon" type="button" aria-label="Close settings" title="Close (Esc)" data-i18n-aria-label="settings.close" data-i18n-title="settings.closeTitle">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </header>
+      <label class="settings-search">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.500" /><path d="M10.500 10.500L14 14" /></svg>
+        <input id="settings-search" type="search" placeholder="Search settings" aria-label="Search settings" data-i18n-placeholder="settings.search" data-i18n-aria-label="settings.search" />
+      </label>
+      <div id="settings-tabs" role="tablist" aria-label="Settings" data-i18n-aria-label="hud.settings"></div>
+      <div id="settings-body"></div>
+    </aside>
 
     <section id="debug" aria-label="Debug" hidden>
       <h2>Debug <span data-i18n="debug.heading">D closes · explained in docs/debug.md</span></h2>

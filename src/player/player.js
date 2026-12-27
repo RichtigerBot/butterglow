@@ -22,6 +22,7 @@ export const playerSettings = [
   {
     id: 'volume',
     label: 'settings.player.volume',
+    hint: 'settings.hints.playerVolume',
     type: 'select',
     default: 'icon',
     options: [

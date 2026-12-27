@@ -7,7 +7,7 @@ import { createLivelyWater } from './water-lively.js';
 const SURFACE_PRESETS = { lively: createLivelyWater, ripples: createCircleWater };
 
 // Whether the water shows is set per visualizer (see waterToggle); `settings.enabled` is provided by the caller.
-export const waterToggle = (enabledByDefault) => ({ id: 'water', label: 'settings.water.enabled', type: 'toggle', default: enabledByDefault });
+export const waterToggle = (enabledByDefault) => ({ id: 'water', label: 'settings.water.enabled', hint: 'settings.hints.water', tab: 'water', card: 'water', type: 'toggle', default: enabledByDefault });
 
 export const waterSettings = [
   {
@@ -23,10 +23,10 @@ export const waterSettings = [
   },
   { id: 'strength', label: 'settings.water.strength', type: 'range', min: 0, max: 300, step: 5, default: 100, unit: ' %' },
   { id: 'level', label: 'settings.water.level', type: 'range', min: 8, max: 40, default: 20, unit: ' %' },
-  { id: 'waves', label: 'settings.water.waves', type: 'range', min: 0, max: 200, default: 100, unit: ' %' },
-  { id: 'vibration', label: 'settings.water.vibration', type: 'range', min: 0, max: 200, default: 100, unit: ' %' },
-  { id: 'reflection', label: 'settings.water.reflection', type: 'range', min: 0, max: 100, default: 70, unit: ' %' },
-  { id: 'dropSplash', label: 'settings.water.dropSplash', type: 'toggle', default: true },
+  { id: 'waves', label: 'settings.water.waves', advanced: true, type: 'range', min: 0, max: 200, default: 100, unit: ' %' },
+  { id: 'vibration', label: 'settings.water.vibration', advanced: true, type: 'range', min: 0, max: 200, default: 100, unit: ' %' },
+  { id: 'reflection', label: 'settings.water.reflection', advanced: true, type: 'range', min: 0, max: 100, default: 70, unit: ' %' },
+  { id: 'dropSplash', label: 'settings.water.dropSplash', advanced: true, type: 'toggle', default: true },
 ];
 
 export function createWater({ stage, settings }) {

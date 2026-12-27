@@ -14,6 +14,7 @@ export const milkdropSettings = [
   {
     id: 'frameRate',
     label: 'settings.milkdrop.frameRate',
+    hint: 'settings.hints.frameRate',
     type: 'select',
     default: 60,
     options: [
@@ -21,9 +22,11 @@ export const milkdropSettings = [
       { value: 0, label: 'settings.milkdrop.vsync' },
     ],
   },
-  { id: 'blendSeconds', label: 'settings.milkdrop.blend', type: 'range', min: 0, max: 8, step: 0.1, default: 2.7, unit: ' s' },
+  { id: 'blendSeconds', label: 'settings.milkdrop.blend', tab: 'switching', card: 'presets', type: 'range', min: 0, max: 8, step: 0.1, default: 2.7, unit: ' s' },
   {
     id: 'autoAdvanceSeconds',
+    tab: 'switching',
+    card: 'presets',
     label: 'settings.milkdrop.autoAdvance',
     type: 'select',
     default: 0,
@@ -35,7 +38,7 @@ export const milkdropSettings = [
     ],
     custom: { label: 'settings.customTime', min: 2, max: 3600, default: 45, unit: ' s' },
   },
-  { id: 'dropChange', label: 'settings.milkdrop.dropChange', type: 'toggle', default: true },
+  { id: 'dropChange', label: 'settings.milkdrop.dropChange', hint: 'settings.hints.dropChange', tab: 'switching', card: 'presets', type: 'toggle', default: true },
   {
     id: 'whenStopped',
     label: 'settings.milkdrop.whenStopped',
