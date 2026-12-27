@@ -1714,14 +1714,44 @@ try {
   // Equalizer: UI, effect on the sound and persistent storage.
   await page.keyboard.press('e');
   check('Key E opens the equalizer', await page.$eval('#equalizer', (panel) => !panel.hidden));
-  const sliderHandles = await page.$$('#eq-sliders input');
-  check('Equalizer has 10 sliders', sliderHandles.length === 10);
-  const sliderBox = await sliderHandles[5].boundingBox();
-  await page.mouse.click(sliderBox.x + sliderBox.width / 2, sliderBox.y + 6);
-  const sliderTop = await page.evaluate(() => app.engine.eqGains[5]);
-  await page.mouse.click(sliderBox.x + sliderBox.width / 2, sliderBox.y + sliderBox.height - 6);
-  const sliderBottom = await page.evaluate(() => app.engine.eqGains[5]);
-  check('Slider at the top boosts, at the bottom cuts', sliderTop === 12 && sliderBottom === -12, `${sliderTop} / ${sliderBottom}`);
+  // The curve: five starting points; dragging a point up or down to the edge gives +12 / -12 dB.
+  const startPoints = await page.evaluate(() => app.engine.eqBands.map((band) => band.frequency));
+  check('Equalizer starts with five points on a curve', startPoints.join() === '80,250,1000,4000,10000', startPoints.join());
+  const curveBox = await page.$eval('#eq-curve', (canvas) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  });
+  const pointAt = (hz, decibels) => ({
+    x: curveBox.x + (Math.log(hz / 20) / Math.log(1000)) * curveBox.width,
+    y: curveBox.y + 14 + (1 - (decibels + 12) / 24) * (curveBox.height - 28),
+  });
+  const dragPoint = async (from, to) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+  };
+  await dragPoint(pointAt(1000, 0), { x: pointAt(1000, 0).x, y: curveBox.y - 40 });
+  const dragTop = await page.evaluate(() => app.engine.eqBands[2]);
+  await dragPoint(pointAt(1000, 12), { x: pointAt(1000, 12).x, y: curveBox.y + curveBox.height + 40 });
+  const dragBottom = await page.evaluate(() => app.engine.eqBands[2]);
+  await dragPoint(pointAt(1000, -12), pointAt(500, -6));
+  const dragged = await page.evaluate(() => ({ band: app.engine.eqBands[2], shown: [document.getElementById('eq-frequency').value, document.getElementById('eq-gain').value] }));
+  check(
+    'Dragging a point up and down boosts and cuts, sideways changes the frequency; the values show below',
+    dragTop.gain === 12 && dragBottom.gain === -12 && Math.abs(dragged.band.frequency - 500) < 15 && dragged.band.gain === -6 && dragged.shown[1] === '-6',
+    JSON.stringify({ dragTop, dragBottom, dragged }),
+  );
+  await page.mouse.move(pointAt(500, -6).x, pointAt(500, -6).y);
+  await page.mouse.wheel({ deltaY: -100 });
+  await page.mouse.wheel({ deltaY: -100 });
+  const narrower = await page.evaluate(() => app.engine.eqBands[2].q);
+  const empty = pointAt(3000, 8);
+  await page.mouse.click(empty.x, empty.y, { count: 2 });
+  const added = await page.evaluate(() => app.engine.eqBands.map((band) => `${band.type}@${band.frequency}`));
+  await page.mouse.click(empty.x, empty.y, { count: 2 });
+  const removed = await page.evaluate(() => app.engine.eqBands.length);
+  check('Wheel narrows a bell; double-click adds a point and removes it again', narrower > 1.2 && added.length === 6 && added[3].startsWith('peaking@') && removed === 5, JSON.stringify({ narrower, added, removed }));
   await page.$eval('#eq-presets button[data-preset="voice"]', (button) => button.click());
   const setBass = (value) =>
     page.$eval(
@@ -1745,9 +1775,9 @@ try {
 
   await page.reload();
   await page.waitForFunction(() => document.getElementById('hud-title').textContent === 'Milkdrop', { timeout: 30000 });
-  const restored = await page.evaluate(() => app.engine.eqGains);
+  const restored = await page.evaluate(() => app.engine.eqBands.map((band) => band.gain));
   const restoredBass = await page.evaluate(() => app.engine.bassBoost);
-  check('Settings survive reloading, including bass boost', restored[5] === 4 && restored[0] === -3 && restoredBass === 0.6, `${restored.join(' ')} · Bass ${restoredBass}`);
+  check('Settings survive reloading, including bass boost', restored.join() === '-3,-1,4,2,-1' && restoredBass === 0.6, `${restored.join(' ')} · Bass ${restoredBass}`);
   await page.keyboard.press('e');
   await page.click('#eq-enabled');
   await sleep(200);
@@ -1859,10 +1889,10 @@ try {
   check('Capture runs without errors', captureErrors.length === 0, captureErrors.slice(0, 3).join(' | '));
 
   // Equalizer with a real 110 Hz tone through the whole chain, measured at the output.
-  const measureOutput = (gains, bass = 0) =>
-    visualizerPage.evaluate(async (gains, bass) => {
+  const measureOutput = (bands, bass = 0) =>
+    visualizerPage.evaluate(async (bands, bass) => {
       app.engine.setEqEnabled(true);
-      app.engine.setEqGains(gains);
+      app.engine.setEqBands(bands);
       await app.engine.bassMakeupReady;
       app.engine.setBassBoost(bass);
       await new Promise((done) => setTimeout(done, 500));
@@ -1882,8 +1912,9 @@ try {
       }
       app.engine.master.disconnect(analyser);
       return { db: 10 * Math.log10(power / (20 * data.length)), peak };
-    }, gains, bass);
-  const bandGains = (index, decibels) => Array.from({ length: 10 }, (_, i) => (i === index ? decibels : 0));
+    }, bands, bass);
+  // One point at the places of the old ten bands: 31 Hz shelf, 125 Hz and 1 kHz bells.
+  const bandGains = (index, decibels) => [{ type: index === 0 ? 'lowshelf' : 'peaking', frequency: [31, 62, 125, 250, 500, 1000][index], gain: decibels, q: 1.4 }];
 
   const neutral = await measureOutput(bandGains(0, 0));
   const boost31 = await measureOutput(bandGains(0, 12));

@@ -1097,7 +1097,7 @@ kbd {
   z-index: 4; /* open panels lie above the player */
   top: var(--dock-top, 24px);
   right: 24px;
-  width: min(520px, calc(100vw - 48px));
+  width: min(560px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
   overflow-y: auto;
   box-sizing: border-box;
@@ -1152,20 +1152,109 @@ kbd {
 #eq-curve {
   display: block;
   width: 100%;
-  height: 96px;
+  height: 220px;
   margin-top: 12px;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 5%);
+  border-radius: var(--radius-control);
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: crosshair;
+  touch-action: none;
 }
 
-#eq-sliders {
+#eq-curve:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Hint and the chosen point's values take the same space, so the panel does not jump. */
+#eq-hint {
+  box-sizing: border-box;
+  min-height: 76px;
+  padding-top: 6px;
+  margin: 8px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+#eq-hint[hidden],
+#eq-detail[hidden] {
+  display: none;
+}
+
+#eq-detail {
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  margin-top: 12px;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 76px;
+  margin-top: 8px;
 }
 
-#equalizer.bypassed #eq-sliders,
+#eq-type {
+  grid-column: 1 / 4;
+}
+
+#eq-detail label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+#eq-detail label.disabled {
+  opacity: 0.4;
+}
+
+#eq-detail input {
+  flex: 1;
+  min-width: 0;
+  width: 4em;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  background: var(--fill);
+}
+
+#eq-detail small {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+#eq-remove {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text-2);
+  background: var(--fill);
+  cursor: pointer;
+}
+
+#eq-remove:hover {
+  color: #fff;
+  background: rgb(255 79 109 / 35%);
+}
+
+#eq-remove svg {
+  width: 17px;
+  height: 17px;
+}
+
+#equalizer.bypassed #eq-detail,
 #equalizer.bypassed #eq-bass {
+  opacity: 0.45;
+}
+
+#eq-bass {
   opacity: 0.45;
 }
 
@@ -1187,34 +1276,6 @@ kbd {
   text-align: right;
   font-variant-numeric: tabular-nums;
   opacity: 0.8;
-}
-
-.eq-band {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: 11px;
-}
-
-.eq-band output {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.85;
-}
-
-.eq-band span {
-  opacity: 0.7;
-}
-
-.eq-band input {
-  width: 22px;
-  height: 130px;
-  margin: 0;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  accent-color: var(--accent);
-  cursor: pointer;
 }
 
 #eq-presets {

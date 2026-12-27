@@ -13,7 +13,8 @@ with a 10-band equalizer you can actually hear.
 - **Own visualizers** – for example *Neon Ring*, with shockwaves on the kick, sparks on the hi-hat and a big effect
   on the drop, plus several animated water surfaces.
 - **Music analysis** – kick, snare and hi-hat detection, tempo (BPM) and song sections (calm, build-up, drop).
-- **Equalizer** – 10 bands drawn over the live spectrum, bass boost and presets; settings are remembered.
+- **Equalizer** – a curve over the live spectrum with points you drag: frequency, level and width, exact values
+  when you need them, bass boost and presets; settings are remembered.
 - **Preset editor** – edit Milkdrop presets live next to the running visualizer, with syntax help and error
   messages, and save them as `.milk` files that MilkDrop 3 and projectM can read as well.
 - **Dock** – one bar at the bottom: play, pause and skip the tab you are listening to, see and change the preset, and
