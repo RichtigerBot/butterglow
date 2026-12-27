@@ -5,7 +5,7 @@
 
 import { BEAT_ANALYSER_DECIBELS, BeatDetector } from './beat-detector.js';
 import { SectionDetector, confirmSecondsFor } from './section-detector.js';
-import { MAX_BANDS } from './eq-bands.js';
+import { MAX_FILTERS } from './eq-bands.js';
 
 const EQ_RAMP_SECONDS = 0.015;
 
@@ -73,7 +73,7 @@ export class AudioEngine {
     this.eqEnabled = true;
 
     // A fixed chain of filters; points not in use are bells at 0 dB, which leave the sound untouched.
-    this.eqFilters = Array.from({ length: MAX_BANDS }, () => {
+    this.eqFilters = Array.from({ length: MAX_FILTERS }, () => {
       const filter = this.context.createBiquadFilter();
       filter.type = 'peaking';
       filter.frequency.value = 1000;
@@ -263,9 +263,10 @@ export class AudioEngine {
     return { input, output, dry, wet, lows, highs, compressor, boost };
   }
 
-  // Points of the parametric equalizer: [{ type, frequency, gain, q }], at most MAX_BANDS.
+  // Filters of the equalizer: [{ type, frequency, gain, q }], at most MAX_FILTERS (the points in pro mode, the fitted
+  // bank in curve mode).
   setEqBands(bands) {
-    this.eqBands = bands.slice(0, MAX_BANDS).map((band) => ({ ...band }));
+    this.eqBands = bands.slice(0, MAX_FILTERS).map((band) => ({ ...band }));
     this.#applyEq();
   }
 
@@ -295,7 +296,8 @@ export class AudioEngine {
     compressor.threshold.setTargetAtTime(bassDb > 0 ? -(bassDb + BASS_HEADROOM_DB) : 0, now, EQ_RAMP_SECONDS);
     // Chrome's compressor adds gain by itself (makeup). It is subtracted so that quiet bass gets exactly bassDb louder.
     boost.gain.setTargetAtTime(10 ** ((bassDb - this.#bassMakeup(bassDb)) / 20), now, EQ_RAMP_SECONDS);
-    const boosted = bassDb > 0 || gains.some((decibels) => decibels > 0);
+    // The fitted curve bank has tiny ripples above 0 dB even for cuts; they do not need the limiter.
+    const boosted = bassDb > 0 || gains.some((decibels) => decibels > 0.05);
     this.dryPath.gain.setTargetAtTime(boosted ? 0 : 1, now, EQ_RAMP_SECONDS);
     this.limitedPath.gain.setTargetAtTime(boosted ? LIMITER_TRIM : 0, now, EQ_RAMP_SECONDS);
   }

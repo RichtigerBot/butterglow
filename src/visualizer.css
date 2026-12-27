@@ -1249,6 +1249,37 @@ kbd {
   height: 17px;
 }
 
+#eq-mode {
+  flex: 0 0 auto;
+}
+
+#eq-mode button {
+  flex: 0 0 auto;
+  overflow: visible;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+
+/* Simple mode: points have only frequency and level. */
+#equalizer.eq-simple #eq-type,
+#equalizer.eq-simple #eq-detail label:has(#eq-q) {
+  display: none;
+}
+
+#equalizer.eq-simple #eq-detail {
+  grid-template-columns: 1fr 1fr auto;
+  min-height: 34px;
+}
+
+#equalizer.eq-simple #eq-remove {
+  grid-row: 1;
+  grid-column: 3;
+}
+
+#equalizer.eq-simple #eq-hint {
+  min-height: 34px;
+}
+
 #equalizer.bypassed #eq-detail,
 #equalizer.bypassed #eq-bass {
   opacity: 0.45;

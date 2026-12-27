@@ -1,5 +1,6 @@
 // Equalizer interface: a curve over the live spectrum with points to drag, exact values for the chosen point,
-// presets, bass boost and persistent storage.
+// presets, bass boost and persistent storage. Two modes: "simple" draws a smooth curve through the points (played by
+// a fitted filter bank), "pro" makes every point a filter of its own (bell or shelf with width), like a studio EQ.
 import {
   BAND_TYPES,
   DEFAULT_Q,
@@ -9,7 +10,11 @@ import {
   MAX_Q,
   MIN_Q,
   bandResponseDb,
-  bandsFromSaved,
+  curveFromBands,
+  curveToBank,
+  equalizerFromSaved,
+  normalizeCurvePoint,
+  sameCurve,
   gainForHandle,
   handleDb,
   formatDb,
@@ -46,10 +51,16 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
   const qInput = root.querySelector('#eq-q');
   const qField = qInput.closest('label');
   const removeButton = root.querySelector('#eq-remove');
+  const modeRow = root.querySelector('#eq-mode');
   const context = canvas.getContext('2d');
 
   const { [STORAGE_KEY]: saved } = await chrome.storage.local.get(STORAGE_KEY);
-  let bands = bandsFromSaved(saved);
+  const state = equalizerFromSaved(saved);
+  let mode = state.mode;
+  const pointsByMode = { curve: state.curve, pro: state.bands };
+  // The points of the current mode: { frequency, gain } in simple mode, { type, frequency, gain, q } in pro mode.
+  let bands = pointsByMode[mode];
+  const isPro = () => mode === 'pro';
   let enabled = saved?.enabled !== false;
   // Bass boost in percent, 0 to 100 (see AudioEngine.setBassBoost)
   let bassBoost = Number.isFinite(saved?.bassBoost) ? Math.max(0, Math.min(100, saved.bassBoost)) : 0;
@@ -66,11 +77,38 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
   let curvesFor = null;
   const sampleRate = engine.context.sampleRate;
 
+  // In simple mode the filters are the fitted bank; it is drawn as one sum, the points have no curves of their own.
+  let filters = [];
+  let filtersFor = null;
+  let bankCurve = new Float32Array(CURVE_POINTS);
+
+  function engineFilters() {
+    if (filtersFor !== bands) {
+      filters = isPro() ? bands : curveToBank(bands, sampleRate);
+      filtersFor = bands;
+    }
+    return filters;
+  }
+
   function updateCurves() {
     if (curvesFor === bands) return;
-    bandCurves = bands.map((band) => Float32Array.from(curveFrequencies, (hz) => bandResponseDb(band, hz, sampleRate)));
+    if (isPro()) {
+      bandCurves = bands.map((band) => Float32Array.from(curveFrequencies, (hz) => bandResponseDb(band, hz, sampleRate)));
+    } else {
+      const bank = engineFilters();
+      bandCurves = [];
+      bankCurve = Float32Array.from(curveFrequencies, (hz) => bank.reduce((sum, filter) => sum + bandResponseDb(filter, hz, sampleRate), 0));
+    }
     curvesFor = bands;
   }
+
+  // Mode-dependent rules: how a point is cleaned, where its handle sits, what a preset looks like.
+  const normalizePoint = (point) => (isPro() ? normalizeBand(point) : normalizeCurvePoint(point));
+  const handleOf = (point) => (isPro() ? handleDb(point) : point.gain);
+  const gainFor = (point, decibels) => (isPro() ? gainForHandle(point.type, decibels) : decibels);
+  const curvePresets = Object.fromEntries(Object.entries(EQ_PRESETS).map(([name, preset]) => [name, curveFromBands(preset, sampleRate)]));
+  const presetPoints = (name) => (isPro() ? EQ_PRESETS[name] : curvePresets[name]);
+  const samePoints = (a, b) => (isPro() ? sameBands(a, b) : sameCurve(a, b));
 
   const presetButtons = Object.keys(EQ_PRESETS).map((name) => {
     const button = document.createElement('button');
@@ -78,7 +116,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     button.dataset.preset = name;
     button.addEventListener('click', () => {
       selected = -1;
-      setBands(EQ_PRESETS[name].map((band) => ({ ...band })));
+      setBands(presetPoints(name).map((point) => ({ ...point })));
     });
     presetRow.append(button);
     return { name, button };
@@ -94,7 +132,32 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     return { type, button };
   });
 
+  const modeButtons = ['curve', 'pro'].map((value) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.value = value;
+    button.setAttribute('role', 'radio');
+    button.addEventListener('click', () => setMode(value));
+    modeRow.append(button);
+    return { value, button };
+  });
+
+  // Each mode keeps its own points; switching plays and shows the other mode's.
+  function setMode(next) {
+    if (next === mode) return;
+    pointsByMode[mode] = bands;
+    mode = next;
+    bands = pointsByMode[mode];
+    selected = -1;
+    hovered = -1;
+    applyBands();
+  }
+
   function translate() {
+    for (const { value, button } of modeButtons) {
+      button.textContent = t(`eq.modes.${value}`);
+      button.title = t(`eq.modes.${value}Title`);
+    }
     for (const { name, button } of presetButtons) button.textContent = t(`eq.presets.${name}`);
     for (const { type, button } of typeButtons) button.textContent = t(`eq.types.${type}`);
     canvas.setAttribute('aria-label', t('eq.graph'));
@@ -104,25 +167,33 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
 
   function save() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => chrome.storage.local.set({ [STORAGE_KEY]: { bands, enabled, bassBoost } }), SAVE_DELAY_MS);
+    pointsByMode[mode] = bands;
+    saveTimer = setTimeout(
+      () => chrome.storage.local.set({ [STORAGE_KEY]: { mode, curve: pointsByMode.curve, bands: pointsByMode.pro, enabled, bassBoost } }),
+      SAVE_DELAY_MS,
+    );
   }
 
   function updateControls() {
     const sorted = sortBands(bands);
-    for (const { name, button } of presetButtons) button.classList.toggle('active', sameBands(EQ_PRESETS[name], sorted));
+    for (const { name, button } of presetButtons) button.classList.toggle('active', samePoints(presetPoints(name), sorted));
     const band = bands[selected];
     detail.hidden = !band;
     hint.hidden = Boolean(band);
-    hint.textContent = bands.length >= MAX_BANDS ? t('eq.full', { max: MAX_BANDS }) : t('eq.hint');
+    hint.textContent = bands.length >= MAX_BANDS ? t('eq.full', { max: MAX_BANDS }) : t(isPro() ? 'eq.hint' : 'eq.hintCurve');
+    for (const { value, button } of modeButtons) button.setAttribute('aria-checked', String(value === mode));
+    root.classList.toggle('eq-simple', !isPro());
     if (band) {
-      for (const { type, button } of typeButtons) button.setAttribute('aria-checked', String(type === band.type));
+      if (isPro()) for (const { type, button } of typeButtons) button.setAttribute('aria-checked', String(type === band.type));
       // Do not overwrite a field while it is being typed in.
       if (document.activeElement !== frequencyInput) frequencyInput.value = band.frequency;
       if (document.activeElement !== gainInput) gainInput.value = band.gain;
-      if (document.activeElement !== qInput) qInput.value = band.q;
-      // Web Audio shelves have no width.
-      qField.classList.toggle('disabled', band.type !== 'peaking');
-      qInput.disabled = band.type !== 'peaking';
+      if (isPro()) {
+        if (document.activeElement !== qInput) qInput.value = band.q;
+        // Web Audio shelves have no width.
+        qField.classList.toggle('disabled', band.type !== 'peaking');
+        qInput.disabled = band.type !== 'peaking';
+      }
     }
     bassInput.value = bassBoost;
     bassOutput.textContent = bassBoost > 0 ? `${bassBoost} %` : t('debug.off');
@@ -131,13 +202,13 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
   }
 
   function applyBands() {
-    engine.setEqBands(bands);
+    engine.setEqBands(engineFilters());
     updateControls();
     save();
   }
 
   function setBands(next) {
-    bands = sortBands(next.map(normalizeBand));
+    bands = sortBands(next.map(normalizePoint));
     applyBands();
   }
 
@@ -145,7 +216,8 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     if (!bands[selected]) return;
     bands = bands.map((band, index) => {
       if (index !== selected) return band;
-      const next = normalizeBand({ ...band, ...change });
+      const next = normalizePoint({ ...band, ...change });
+      if (!isPro()) return next;
       // Moved across the middle, a shelf turns round; choosing a shape by hand keeps it.
       return 'frequency' in change && !('type' in change) ? { ...next, type: shelfTypeFor(next) } : next;
     });
@@ -161,7 +233,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
 
   function addBand(frequency, gain) {
     if (bands.length >= MAX_BANDS) return;
-    const band = normalizeBand({ type: typeForFrequency(frequency), frequency, gain, q: DEFAULT_Q });
+    const band = normalizePoint({ type: typeForFrequency(frequency), frequency, gain, q: DEFAULT_Q });
     bands = [...bands, band];
     selected = bands.length - 1;
     resort();
@@ -220,7 +292,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     let found = -1;
     let best = HIT_RADIUS;
     bands.forEach((band, index) => {
-      const distance = Math.hypot(xOf(band.frequency) - x, yOf(handleDb(band)) - y);
+      const distance = Math.hypot(xOf(band.frequency) - x, yOf(handleOf(band)) - y);
       if (distance <= best) {
         best = distance;
         found = index;
@@ -236,7 +308,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     if (selected >= 0) {
       const band = bands[selected];
       // Keeps the offset, so the point does not jump to the mouse.
-      drag = { id: event.pointerId, dx: xOf(band.frequency) - position.x, dy: yOf(handleDb(band)) - position.y };
+      drag = { id: event.pointerId, dx: xOf(band.frequency) - position.x, dy: yOf(handleOf(band)) - position.y };
       canvas.setPointerCapture(event.pointerId);
     }
     canvas.focus({ preventScroll: true });
@@ -247,7 +319,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     const position = pointerPosition(event);
     if (drag?.id === event.pointerId && bands[selected]) {
       // Shift moves only up and down, for changing the level without shifting the frequency.
-      const change = { gain: gainForHandle(bands[selected].type, dbAt(position.y + drag.dy)) };
+      const change = { gain: gainFor(bands[selected], dbAt(position.y + drag.dy)) };
       if (!event.shiftKey) change.frequency = hzAt(position.x + drag.dx);
       changeSelected(change);
       return;
@@ -274,7 +346,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     if (index >= 0) removeBand(index);
     else {
       const frequency = hzAt(position.x);
-      addBand(frequency, gainForHandle(typeForFrequency(frequency), dbAt(position.y)));
+      addBand(frequency, gainFor({ type: typeForFrequency(frequency) }, dbAt(position.y)));
     }
   });
 
@@ -283,7 +355,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     'wheel',
     (event) => {
       const target = bandAt(pointerPosition(event));
-      if (!bands[target] || bands[target].type !== 'peaking') return;
+      if (!isPro() || !bands[target] || bands[target].type !== 'peaking') return;
       event.preventDefault();
       selected = target;
       const q = bands[target].q * 1.15 ** (event.deltaY < 0 ? 1 : -1);
@@ -325,7 +397,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     }
   });
 
-  engine.setEqBands(bands);
+  engine.setEqBands(engineFilters());
   engine.setEqEnabled(enabled);
   engine.setBassBoost(bassBoost / 100);
   translate();
@@ -379,7 +451,8 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
   function drawCurve(ratio, accent) {
     updateCurves();
     curve.fill(0);
-    if (enabled) for (const values of bandCurves) for (let i = 0; i < CURVE_POINTS; i++) curve[i] += values[i];
+    if (enabled && isPro()) for (const values of bandCurves) for (let i = 0; i < CURVE_POINTS; i++) curve[i] += values[i];
+    if (enabled && !isPro()) curve.set(bankCurve);
     engine.addBassResponse(curveFrequencies, curve);
     const zero = yOf(0) * ratio;
 
@@ -418,7 +491,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     context.textBaseline = 'middle';
     bands.forEach((band, index) => {
       const x = xOf(band.frequency) * ratio;
-      const y = yOf(handleDb(band)) * ratio;
+      const y = yOf(handleOf(band)) * ratio;
       const active = index === selected;
       context.beginPath();
       context.arc(x, y, (active || index === hovered ? 9 : 8) * ratio, 0, Math.PI * 2);
@@ -436,6 +509,12 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
   return {
     get open() {
       return !root.hidden;
+    },
+    get mode() {
+      return mode;
+    },
+    get points() {
+      return bands.map((point) => ({ ...point }));
     },
     toggle() {
       root.hidden = !root.hidden;

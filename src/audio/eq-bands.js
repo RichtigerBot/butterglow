@@ -17,14 +17,22 @@ const LEGACY_Q = 1.4;
 // The starting points: bass shelf, three bells, treble shelf, all flat.
 const band = (type, frequency, gain = 0, q = DEFAULT_Q) => ({ type, frequency, gain, q });
 
-// Names: eq.presets.<id>. Each uses only the points it needs, where a sound engineer would put them.
+// Names: eq.presets.<id>. Each uses only the points it needs, where a sound engineer would put them. In the simple
+// curve mode the same presets become points the curve runs through (see curveFromBands).
 export const EQ_PRESETS = {
   neutral: [band('lowshelf', 80), band('peaking', 250), band('peaking', 1000), band('peaking', 4000), band('highshelf', 10000)],
   moreBass: [band('lowshelf', 110, 6), band('peaking', 320, -1.5, 0.9)],
+  lessBass: [band('lowshelf', 160, -5), band('peaking', 3000, 1, 0.7)],
+  electronic: [band('lowshelf', 70, 5), band('peaking', 450, -2.5, 0.8), band('peaking', 3000, 1.5), band('highshelf', 10000, 4)],
+  hipHop: [band('lowshelf', 80, 6), band('peaking', 250, -1), band('peaking', 1200, -1.5), band('highshelf', 9000, 2)],
+  rock: [band('lowshelf', 100, 3), band('peaking', 400, -2), band('peaking', 2500, 3, 0.9), band('highshelf', 10000, 2)],
+  acoustic: [band('lowshelf', 120, 1.5), band('peaking', 300, -1), band('peaking', 3000, 2, 0.8), band('highshelf', 12000, 2.5)],
   club: [band('lowshelf', 90, 5), band('peaking', 420, -2.5, 0.8), band('peaking', 3500, 2, 0.9), band('highshelf', 9000, 3)],
   warm: [band('lowshelf', 180, 3), band('peaking', 2500, -1, 0.7), band('highshelf', 6000, -4)],
   clear: [band('lowshelf', 120, -2), band('peaking', 3000, 3, 0.8), band('highshelf', 10000, 4)],
   voice: [band('lowshelf', 150, -4), band('peaking', 350, -2, 1.2), band('peaking', 2500, 4, 0.9), band('highshelf', 9000, -1)],
+  quiet: [band('lowshelf', 100, 5), band('highshelf', 8000, 4)],
+  laptop: [band('lowshelf', 60, -6), band('peaking', 170, 3), band('peaking', 2500, -1.5, 0.8), band('highshelf', 9000, 1.5)],
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -153,4 +161,138 @@ export function formatHz(hz) {
 
 export function formatDb(value) {
   return `${value > 0 ? '+' : ''}${value}`;
+}
+
+// ---- Simple mode: a smooth curve through the points ----
+
+// Monotone cubic interpolation (Fritsch-Carlson) over the log frequency: a clean wave through every point that never
+// overshoots between two of them. Beyond the outer points the curve stays level.
+export function curveDb(points, hz) {
+  const n = points.length;
+  if (n === 0) return 0;
+  const xs = points.map((point) => Math.log(point.frequency));
+  const ys = points.map((point) => point.gain);
+  const x = Math.log(hz);
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[n - 1]) return ys[n - 1];
+  const slopes = [];
+  for (let i = 0; i < n - 1; i++) slopes.push(xs[i + 1] > xs[i] ? (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]) : 0);
+  const tangents = ys.map((_, i) => {
+    if (i === 0 || i === n - 1) return 0;
+    return slopes[i - 1] * slopes[i] <= 0 ? 0 : (slopes[i - 1] + slopes[i]) / 2;
+  });
+  for (let i = 0; i < n - 1; i++) {
+    if (slopes[i] === 0) {
+      tangents[i] = 0;
+      tangents[i + 1] = 0;
+      continue;
+    }
+    const a = tangents[i] / slopes[i];
+    const b = tangents[i + 1] / slopes[i];
+    const length = a * a + b * b;
+    if (length > 9) {
+      const scale = 3 / Math.sqrt(length);
+      tangents[i] = scale * a * slopes[i];
+      tangents[i + 1] = scale * b * slopes[i];
+    }
+  }
+  let i = 0;
+  while (x > xs[i + 1]) i++;
+  const width = xs[i + 1] - xs[i];
+  if (width <= 0) return ys[i + 1];
+  const t = (x - xs[i]) / width;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * width * tangents[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * width * tangents[i + 1];
+}
+
+// The curve is played by a fixed bank of filters: a bass shelf, bells a third of an octave apart and a treble shelf.
+// Their levels are fitted so that together they follow the curve, about 1 dB exact for curves a person would draw.
+const BANK_PEAKS = [25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000];
+const BANK_Q = 2;
+const BANK = [{ type: 'lowshelf', frequency: 25, q: 1 }, ...BANK_PEAKS.map((frequency) => ({ type: 'peaking', frequency, q: BANK_Q })), { type: 'highshelf', frequency: 12500, q: 1 }];
+const BANK_SAMPLES = [20, ...BANK_PEAKS, 16000];
+const BANK_LIMIT_DB = 24;
+export const MAX_FILTERS = BANK.length;
+
+const jacobians = new Map();
+
+// Response of each filter at each sample place for 1 dB; nearly linear in the level, so a few Gauss-Newton steps fit.
+function jacobianFor(sampleRate) {
+  if (!jacobians.has(sampleRate)) {
+    jacobians.set(sampleRate, BANK_SAMPLES.map((hz) => BANK.map((filter) => bandResponseDb({ ...filter, gain: 1 }, hz, sampleRate))));
+  }
+  return jacobians.get(sampleRate);
+}
+
+function solve(matrix, values) {
+  const n = values.length;
+  const rows = matrix.map((row, i) => [...row, values[i]]);
+  for (let column = 0; column < n; column++) {
+    let pivot = column;
+    for (let row = column + 1; row < n; row++) if (Math.abs(rows[row][column]) > Math.abs(rows[pivot][column])) pivot = row;
+    [rows[column], rows[pivot]] = [rows[pivot], rows[column]];
+    for (let row = 0; row < n; row++) {
+      if (row === column) continue;
+      const factor = rows[row][column] / rows[column][column];
+      for (let k = column; k <= n; k++) rows[row][k] -= factor * rows[column][k];
+    }
+  }
+  return rows.map((row, i) => row[n] / row[i]);
+}
+
+export function curveToBank(points, sampleRate = 48000) {
+  const sorted = sortBands(points);
+  const target = BANK_SAMPLES.map((hz) => curveDb(sorted, hz));
+  const jacobian = jacobianFor(sampleRate);
+  const gains = BANK.map(() => 0);
+  if (target.every((decibels) => decibels === 0)) return BANK.map((filter) => ({ ...filter, gain: 0 }));
+  for (let step = 0; step < 4; step++) {
+    const actual = BANK_SAMPLES.map((hz) => BANK.reduce((sum, filter, j) => sum + bandResponseDb({ ...filter, gain: gains[j] }, hz, sampleRate), 0));
+    const change = solve(jacobian, target.map((decibels, i) => decibels - actual[i]));
+    change.forEach((value, j) => {
+      gains[j] = clamp(gains[j] + value, -BANK_LIMIT_DB, BANK_LIMIT_DB);
+    });
+  }
+  return BANK.map((filter, j) => ({ ...filter, gain: Math.round(gains[j] * 1000) / 1000 }));
+}
+
+// A preset (bells and shelves) as points for the curve: each bell where it is, each shelf at its corner and on its
+// flat part. The flat starting curve gets five evenly spread points instead.
+const FLAT_CURVE = [60, 250, 1000, 4000, 12000].map((frequency) => ({ frequency, gain: 0 }));
+
+export function curveFromBands(bands, sampleRate = 48000) {
+  if (bands.every((entry) => entry.gain === 0)) return FLAT_CURVE.map((point) => ({ ...point }));
+  const places = bands.flatMap((entry) => {
+    if (entry.type === 'lowshelf') return [Math.max(MIN_HZ, entry.frequency / 3), entry.frequency];
+    if (entry.type === 'highshelf') return [entry.frequency, Math.min(18000, entry.frequency * 1.8)];
+    return [entry.frequency];
+  });
+  return sortBands(
+    places.slice(0, MAX_BANDS).map((frequency) =>
+      normalizeCurvePoint({ frequency, gain: bands.reduce((sum, entry) => sum + bandResponseDb(entry, frequency, sampleRate), 0) }),
+    ),
+  );
+}
+
+export function normalizeCurvePoint(point) {
+  const { frequency, gain } = normalizeBand({ type: 'peaking', frequency: point?.frequency, gain: point?.gain });
+  return { frequency, gain };
+}
+
+export function sameCurve(a, b) {
+  return a.length === b.length && a.every((point, index) => point.frequency === b[index].frequency && point.gain === b[index].gain);
+}
+
+// Reads the saved state: mode, the points of both modes. Earlier versions saved ten slider gains; they become curve
+// points at the same places, which is what those sliders meant.
+export function equalizerFromSaved(saved) {
+  const legacy = Array.isArray(saved?.gains) && saved.gains.length === LEGACY_FREQUENCIES.length;
+  const curve = Array.isArray(saved?.curve)
+    ? sortBands(saved.curve.slice(0, MAX_BANDS).map(normalizeCurvePoint))
+    : legacy
+      ? LEGACY_FREQUENCIES.map((frequency, index) => normalizeCurvePoint({ frequency, gain: saved.gains[index] }))
+      : curveFromBands(EQ_PRESETS.neutral);
+  const mode = saved?.mode === 'pro' || saved?.mode === 'curve' ? saved.mode : Array.isArray(saved?.bands) ? 'pro' : 'curve';
+  return { mode, curve, bands: bandsFromSaved(saved) };
 }

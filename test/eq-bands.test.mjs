@@ -4,6 +4,10 @@ import {
   EQ_PRESETS,
   MAX_BANDS,
   bandResponseDb,
+  curveDb,
+  curveFromBands,
+  curveToBank,
+  equalizerFromSaved,
   bandsFromSaved,
   gainForHandle,
   handleDb,
@@ -88,4 +92,37 @@ test('A shelf points outwards: treble shelf in the bass becomes a bass shelf, an
   assert.equal(shelfTypeFor({ type: 'lowshelf', frequency: 120 }), 'lowshelf');
   assert.equal(shelfTypeFor({ type: 'peaking', frequency: 50 }), 'peaking');
   assert.deepEqual(bandsFromSaved({ bands: [{ type: 'highshelf', frequency: 50, gain: 8, q: 1 }] })[0].type, 'lowshelf');
+});
+
+test('Simple mode: the curve runs through every point without overshooting, level beyond the ends', () => {
+  const points = [{ frequency: 60, gain: 6 }, { frequency: 500, gain: -4 }, { frequency: 4000, gain: 5 }];
+  for (const point of points) assert.ok(Math.abs(curveDb(points, point.frequency) - point.gain) < 1e-9);
+  assert.equal(curveDb(points, 20), 6);
+  assert.equal(curveDb(points, 18000), 5);
+  for (let hz = 60; hz <= 500; hz *= 1.1) assert.ok(curveDb(points, hz) <= 6 && curveDb(points, hz) >= -4);
+  assert.equal(curveDb([], 1000), 0);
+});
+
+test('The filter bank plays every preset curve within 1 dB', () => {
+  for (const [name, preset] of Object.entries(EQ_PRESETS)) {
+    const curve = curveFromBands(preset, 44100);
+    const bank = curveToBank(curve, 44100);
+    let worst = 0;
+    for (let i = 0; i < 120; i++) {
+      const hz = 20 * 900 ** (i / 119);
+      const played = bank.reduce((sum, filter) => sum + bandResponseDb(filter, hz, 44100), 0);
+      worst = Math.max(worst, Math.abs(played - curveDb(curve, hz)));
+    }
+    assert.ok(worst < 1, `${name}: ${worst.toFixed(2)} dB`);
+  }
+});
+
+test('Saved state: old sliders become simple-mode points, pro points keep pro mode', () => {
+  const old = equalizerFromSaved({ gains: [6, 4, 0, -3, -4, 0, 2, 3, 5, 5] });
+  assert.equal(old.mode, 'curve');
+  assert.deepEqual(old.curve.map((point) => point.gain), [6, 4, 0, -3, -4, 0, 2, 3, 5, 5]);
+  assert.equal(equalizerFromSaved({ bands: [{ type: 'peaking', frequency: 300, gain: 2, q: 1 }] }).mode, 'pro');
+  const fresh = equalizerFromSaved(undefined);
+  assert.equal(fresh.mode, 'curve');
+  assert.deepEqual(fresh.curve.map((point) => point.frequency), [60, 250, 1000, 4000, 12000]);
 });
