@@ -516,6 +516,23 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     get points() {
       return bands.map((point) => ({ ...point }));
     },
+    get enabled() {
+      return enabled;
+    },
+    presetNames: Object.keys(EQ_PRESETS),
+    // For the command palette.
+    applyPreset(name) {
+      if (!EQ_PRESETS[name]) return;
+      selected = -1;
+      setBands(presetPoints(name).map((point) => ({ ...point })));
+    },
+    setMode,
+    setEnabled(value) {
+      enabled = value;
+      engine.setEqEnabled(enabled);
+      updateControls();
+      save();
+    },
     toggle() {
       root.hidden = !root.hidden;
       onVisibilityChange();

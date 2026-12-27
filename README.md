@@ -18,6 +18,8 @@ with a 10-band equalizer you can actually hear.
   settings are remembered.
 - **Preset editor** – edit Milkdrop presets live next to the running visualizer, with syntax help and error
   messages, and save them as `.milk` files that MilkDrop 3 and projectM can read as well.
+- **Search everything** – `Ctrl+K` finds any action, setting, equalizer preset or Milkdrop preset by a few letters;
+  switches flip right there.
 - **Dock** – one bar at the bottom: play, pause and skip the tab you are listening to, see and change the preset, and
   open every tool with one click.
 - **Clip export** – record the visualizer with the sound as a video, in 9:16, 16:9, 1:1 or 4:5 up to 4K, as MP4
@@ -84,6 +86,7 @@ silent tab and shows a hint.
 | `D` | Debug view |
 | `Alt` | Hide the overlay |
 | `?` | Key hints |
+| `Ctrl+K` | Search everything: actions, settings, equalizer and presets |
 
 ## Development
 
