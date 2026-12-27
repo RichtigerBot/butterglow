@@ -793,6 +793,8 @@ async function start() {
     onSelectVisualizer: (index) => activate(index),
     onPinChange: wake,
     onOpenChange: () => {
+      // Settings and the clip panel share the top left corner: the one opened last stays.
+      if (settingsPanel?.open && clipPanel?.open) clipPanel.close();
       sidePanels?.layout();
       refreshDock();
     },
@@ -861,6 +863,8 @@ async function start() {
     },
     onFrameChange: layoutStage,
     onChange: () => {
+      // The clip panel sits top left, where the settings are.
+      if (clipPanel?.open) settingsPanel.close();
       refreshDock();
       wake();
     },
@@ -907,7 +911,8 @@ async function start() {
   const settingsSheet = { element: document.getElementById('hud-menu'), isOpen: () => settingsPanel.open, close: () => settingsPanel.close() };
   const equalizerSheet = panelOf(document.getElementById('equalizer'), equalizer);
   sidePanels = createSidePanels({
-    panels: [settingsSheet, equalizerSheet, editorPanel, referencePanel, browserPanel],
+    panels: [equalizerSheet, editorPanel, referencePanel, browserPanel],
+    leftPanels: [settingsSheet],
     closeOrder: [browserPanel, referencePanel, editorPanel, equalizerSheet, settingsSheet],
   });
   sidePanels.layout();

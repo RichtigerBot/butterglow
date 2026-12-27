@@ -128,7 +128,7 @@ body.idle #hud:not(.pinned) {
   pointer-events: none;
 }
 
-/* Settings sheet on the right: head, search, tabs, cards. Without mouse movement it hides like the HUD, unless pinned. */
+/* Side sheets (settings on the left, equalizer on the right): head, search, tabs, cards. Without mouse movement it hides like the HUD, unless pinned. */
 .sheet {
   position: fixed;
   z-index: 6;
@@ -158,6 +158,18 @@ body.idle #hud:not(.pinned) {
   .sheet {
     opacity: 0;
     translate: 24px 0;
+  }
+}
+
+/* The settings stand on the left edge, the tools on the right. */
+#hud-menu {
+  left: 24px;
+  right: auto;
+}
+
+@starting-style {
+  #hud-menu {
+    translate: -24px 0;
   }
 }
 
