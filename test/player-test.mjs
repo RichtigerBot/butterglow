@@ -373,19 +373,20 @@ try {
     audio.volume = 0;
     await audio.play();
   });
+  // The hint is a small message at the top (toasts.js) that stays until sound arrives.
   const statusShown = () =>
     page.evaluate(() => {
-      const status = document.getElementById('status');
-      return { hidden: status.hidden, text: status.textContent };
+      const toast = document.querySelector('#toasts .toast[data-id="silent"]:not(.leaving)');
+      return { hidden: !toast, text: toast?.textContent ?? '', bigBox: !document.getElementById('status').hidden };
     });
-  await page.waitForFunction(() => !document.getElementById('status').hidden, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('#toasts .toast[data-id="silent"]'), { timeout: 15000 }).catch(() => {});
   const silentHint = await statusShown();
   await music.evaluate(() => (audio.volume = 1));
-  await page.waitForFunction(() => document.getElementById('status').hidden, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('#toasts .toast[data-id="silent"]:not(.leaving)'), { timeout: 5000 }).catch(() => {});
   const afterSound = await statusShown();
   check(
     'A playing tab that delivers only silence gets a hint, which goes away with sound',
-    !silentHint.hidden && silentHint.text.includes('only silence') && afterSound.hidden,
+    !silentHint.hidden && !silentHint.bigBox && silentHint.text.includes('only silence') && afterSound.hidden,
     JSON.stringify({ silentHint, afterSound }),
   );
 

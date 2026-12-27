@@ -14,7 +14,7 @@ function element(tag, className, text) {
   return node;
 }
 
-export function createPresetBrowser({ hud, library, customPresets, nicknames = null, getVisualizer, onChange }) {
+export function createPresetBrowser({ hud, library, customPresets, nicknames = null, getVisualizer, onChange, onFavorite = () => {} }) {
   const row = hud.querySelector('#hud-preset');
   const favoriteButton = row.querySelector('#hud-favorite');
   const browseButton = hud.querySelector('#hud-browse');
@@ -367,10 +367,14 @@ export function createPresetBrowser({ hud, library, customPresets, nicknames = n
     onChange();
   }
 
-  favoriteButton.addEventListener('click', () => {
+  // The star in the dock (and the command palette) for the preset that is playing.
+  function toggleCurrentFavorite() {
     const visualizer = presetVisualizer();
-    if (visualizer) library.toggleFavorite(visualizer.presetName);
-  });
+    if (!visualizer) return;
+    library.toggleFavorite(visualizer.presetName);
+    onFavorite(visualizer.presetName, library.isFavorite(visualizer.presetName));
+  }
+  favoriteButton.addEventListener('click', toggleCurrentFavorite);
   row.querySelector('#hud-prev').addEventListener('click', () => {
     presetVisualizer()?.previousPreset();
     onChange();
@@ -401,6 +405,7 @@ export function createPresetBrowser({ hud, library, customPresets, nicknames = n
     },
     toggle: () => (open ? close() : show()),
     close,
+    toggleFavorite: toggleCurrentFavorite,
     // After reading or saving own presets.
     refreshFolder() {
       refreshFolder();

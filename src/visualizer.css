@@ -70,7 +70,7 @@ body.menus-hidden {
   cursor: none;
 }
 
-body.menus-hidden :is(#dock, #hud, #hud-menu, #debug, #player, #preset-browser, .preset-editor, #equalizer, #visconf, #visconf-badge, #clip, #clip-badge, #status) {
+body.menus-hidden :is(#dock, #hud, #hud-menu, #debug, #player, #preset-browser, .preset-editor, #equalizer, #visconf, #visconf-badge, #clip, #clip-badge, #status, #toasts, #palette) {
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
@@ -1374,6 +1374,268 @@ kbd {
 @keyframes startup-failed {
   to {
     opacity: 1;
+  }
+}
+
+/* Command palette (Ctrl+K): a box in the upper third over a dimmed picture. */
+#palette {
+  position: fixed;
+  inset: 0;
+  z-index: 13;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 14vh;
+  background: rgb(0 0 0 / 35%);
+}
+
+#palette[hidden] {
+  display: none;
+}
+
+.palette-box {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, calc(100vw - 32px));
+  max-height: min(560px, 72vh);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-surface);
+  color: var(--text);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow);
+  animation: palette-in 0.16s var(--ease);
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+  }
+}
+
+.palette-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.palette-search svg {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
+}
+
+#palette-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  background: transparent;
+}
+
+#palette-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+#palette kbd {
+  flex: 0 0 auto;
+  min-width: 18px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 11px;
+  text-align: center;
+  background: var(--fill);
+}
+
+#palette-list {
+  flex: 1;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.palette-group {
+  padding: 10px 10px 4px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.palette-item[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.palette-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-where {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-label + kbd,
+.palette-label + .palette-state {
+  margin-left: auto;
+}
+
+.palette-state {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 11px;
+  background: var(--fill);
+}
+
+#palette-empty {
+  margin: 0;
+  padding: 18px 16px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+#palette-empty[hidden] {
+  display: none;
+}
+
+.palette-foot {
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+/* A setting opened from the command palette lights up briefly. */
+.setting.flash {
+  animation: setting-flash 1.6s var(--ease);
+}
+
+@keyframes setting-flash {
+  0%,
+  30% {
+    background: var(--accent-soft);
+  }
+}
+
+/* Small messages at the top centre (toasts.js). */
+#toasts {
+  position: fixed;
+  top: max(16px, calc(var(--dock-top, 24px) - 8px)); /* below the dock when it is at the top */
+  left: 50%;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(520px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 9px 8px 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 13px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  animation: toast-in 0.22s var(--ease);
+}
+
+.toast::before {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+  content: '';
+}
+
+.toast[data-kind='ok']::before {
+  background: var(--accent);
+}
+
+.toast[data-kind='warn']::before {
+  background: #ffc14f;
+}
+
+.toast[data-kind='error']::before {
+  background: #ff4f6d;
+}
+
+.toast.leaving {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+
+.toast-close {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1;
+  background: transparent;
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  color: #fff;
+  background: var(--fill-hover);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
 

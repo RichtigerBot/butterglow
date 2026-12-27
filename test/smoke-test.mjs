@@ -624,6 +624,67 @@ try {
   await page.keyboard.press('Escape');
   await sleep(100);
 
+  // Command palette: Ctrl+K, letters go into the search (no shortcuts), Enter runs, Escape first clears then closes.
+  const ctrlK = async () => {
+    await page.keyboard.down('Control');
+    await page.keyboard.press('k');
+    await page.keyboard.up('Control');
+  };
+  await ctrlK();
+  await page.keyboard.type('water');
+  await sleep(200);
+  const paletteState = await page.evaluate(() => ({
+    open: app.palette.open,
+    focused: document.activeElement.id,
+    equalizer: app.equalizer.open,
+    commands: [...document.querySelectorAll('#palette .palette-item')].map((item) => item.dataset.command),
+  }));
+  check(
+    'Ctrl+K opens the search; typing does not trigger shortcuts and finds settings',
+    paletteState.open && paletteState.focused === 'palette-input' && !paletteState.equalizer && paletteState.commands.includes('setting:milkdrop.water'),
+    JSON.stringify(paletteState),
+  );
+  const waterBefore = await page.evaluate(() => app.settingsPanel?.settingsFor?.('milkdrop', [])?.water ?? null);
+  await page.click('#palette [data-command="setting:milkdrop.water"]');
+  await sleep(300);
+  const switched = await page.evaluate(() => ({ open: app.palette.open, toasts: app.toasts.messages }));
+  check('A switch from the search flips at once and says so in a small message', !switched.open && switched.toasts.some((text) => /water/i.test(text)), JSON.stringify({ waterBefore, switched }));
+  await ctrlK();
+  await page.keyboard.type('water');
+  await sleep(200);
+  await page.click('#palette [data-command="setting:milkdrop.water"]');
+  await ctrlK();
+  await page.keyboard.type('xyz');
+  await page.keyboard.press('Escape');
+  const afterFirstEscape = await page.evaluate(() => ({ open: app.palette.open, query: document.getElementById('palette-input').value }));
+  await page.keyboard.press('Escape');
+  const afterSecondEscape = await page.evaluate(() => app.palette.open);
+  check('Escape first clears the search, then closes it', afterFirstEscape.open && afterFirstEscape.query === '' && !afterSecondEscape, JSON.stringify({ afterFirstEscape, afterSecondEscape }));
+  const paletteTarget = await page.evaluate(() => app.active.presetNames.find((name) => name !== app.active.presetName && /geiss/i.test(name)));
+  await ctrlK();
+  await page.keyboard.type(paletteTarget);
+  await sleep(200);
+  const topHit = await page.$eval('#palette .palette-item[aria-selected="true"]', (item) => item.dataset.command);
+  await page.keyboard.press('Enter');
+  await sleep(300);
+  const playing = await page.evaluate(() => app.active.presetName);
+  check('A preset found in the search plays with Enter', topHit === `preset:${paletteTarget}` && playing === paletteTarget, JSON.stringify({ paletteTarget, topHit, playing }));
+  await page.$eval('#dock-palette', (button) => button.click());
+  const recent = await page.evaluate(() => ({
+    open: app.palette.open,
+    first: document.querySelector('#palette .palette-group')?.textContent,
+    item: document.querySelector('#palette .palette-item')?.dataset.command,
+  }));
+  await page.keyboard.press('Escape');
+  check('The dock button opens it too; the last command used comes first', recent.open && recent.item === `preset:${paletteTarget}`, JSON.stringify(recent));
+
+  // The star in the dock confirms with a small message.
+  await page.$eval('#hud-favorite', (button) => button.click());
+  await sleep(200);
+  const favoriteToast = await page.evaluate(() => app.toasts.messages);
+  await page.$eval('#hud-favorite', (button) => button.click());
+  check('Favourite star answers with a small message', favoriteToast.some((text) => text.includes('Added to favourites')), JSON.stringify(favoriteToast));
+
   // Custom presets: custom-milk folder. A folder picker is impossible in the test, so the origin private file system is used instead.
   const OWN_NAME = 'Test - Own preset';
   const BASE_NAME = 'Waltra - Square Orgy';
@@ -1553,7 +1614,7 @@ try {
       const own = await (await navigator.storage.getDirectory()).getDirectoryHandle('own');
       const preset = await own.getFileHandle('Backup test.milk').then(() => true, () => false);
       const { backupProbe, afterBackup } = await chrome.storage.local.get(['backupProbe', 'afterBackup']);
-      return { probe: backupProbe?.favorite, afterBackup: afterBackup ?? null, preset, status: document.getElementById('status').textContent };
+      return { probe: backupProbe?.favorite, afterBackup: afterBackup ?? null, preset, status: app.toasts.messages.join(' | ') };
     });
     check(
       'Reading the backup shows what is in it, then brings everything back exactly',

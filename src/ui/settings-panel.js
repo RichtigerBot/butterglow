@@ -305,7 +305,7 @@ export async function createSettingsPanel({ hud, visualizers, sections, onSelect
     const reset = element('button', { type: 'button', className: 'settings-reset', textContent: t('settings.reset'), title: t('settings.resetTitle'), hidden: true });
     const node = element('section', { className: 'settings-card' }, element('div', { className: 'settings-card-head' }, title, reset));
     node.dataset.card = key;
-    const card = { key, node, title, rows: [], details: null, reset };
+    const card = { key, tab, node, title, rows: [], details: null, reset };
     reset.addEventListener('click', () => {
       for (const row of card.rows) if (row.field) setValue(row.section, row.field.id, row.field.default);
       renderAll();
@@ -319,7 +319,7 @@ export async function createSettingsPanel({ hud, visualizers, sections, onSelect
     const searchText = [node.textContent, extraText, card.title.textContent, ...(field?.options ?? []).map((option) => text(option.label))]
       .join(' ')
       .toLowerCase();
-    const row = { node, section, field, searchText };
+    const row = { node, card, section, field, searchText };
     card.rows.push(row);
     rows.push(row);
     if (field?.advanced) {
@@ -623,9 +623,54 @@ export async function createSettingsPanel({ hud, visualizers, sections, onSelect
     refreshRows();
   }
 
+  // Every setting for the command palette: a switch is flipped right there, anything else opens the sheet at it.
+  function commandEntries() {
+    return rows
+      .filter((row) => row.field)
+      .map((row) => {
+        const { field, section, card } = row;
+        const where = `${t(`settings.tabs.${card.tab}`)} › ${t(`settings.cards.${card.key}`)}`;
+        const settings = () => live.get(section);
+        const entry = {
+          id: `setting:${section}.${field.id}`,
+          label: text(field.label),
+          where,
+          keywords: row.searchText,
+          reveal: () => reveal(section, field.id, card.tab),
+        };
+        if (field.type === 'toggle') {
+          entry.value = () => settings()[field.id];
+          entry.toggle = () => {
+            setValue(section, field.id, !settings()[field.id]);
+            renderAll();
+            return settings()[field.id];
+          };
+        }
+        return entry;
+      });
+  }
+
+  // Opens the sheet at one setting and lets it light up briefly.
+  function reveal(section, fieldId, tab) {
+    setExpanded(true);
+    query = '';
+    search.value = '';
+    state.tab = tab;
+    applyState();
+    const node = menu.querySelector(`[data-setting="${section}.${fieldId}"]`);
+    const details = node?.closest('details');
+    if (details) details.open = true;
+    node?.scrollIntoView({ block: 'center' });
+    node?.classList.remove('flash');
+    void node?.offsetWidth;
+    node?.classList.add('flash');
+    node?.querySelector('input, select, button')?.focus({ preventScroll: true });
+  }
+
   return {
     settingsFor,
     setValue,
+    commandEntries,
     // `listener(settings)` after every change of the section, from the menu or setValue. Returns a function to stop.
     watch: addReaction,
     get pinned() {

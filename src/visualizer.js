@@ -24,6 +24,8 @@ import { renderPresetPreviews, setMilkdropMeasuring } from './visualizers/milkdr
 import { visualizers } from './visualizers/index.js';
 import { backupFileName, createBackup, parseBackup, restoreBackup } from './backup/backup.js';
 import { loadLanguage, onLanguageChange, t, translateDom } from './i18n/i18n.js';
+import { createToasts } from './ui/toasts.js';
+import { createCommandPalette } from './ui/command-palette.js';
 
 const HUD_IDLE_MS = 3000;
 const LIBRARY_KEY = 'presetLibrary';
@@ -31,6 +33,7 @@ const LIBRARY_KEY = 'presetLibrary';
 const params = new URLSearchParams(location.search);
 const stage = document.getElementById('stage');
 const status = document.getElementById('status');
+const toasts = createToasts(document.getElementById('toasts'));
 const hudTitle = document.getElementById('hud-title');
 const hudSubtitle = document.getElementById('hud-subtitle');
 const hudBpm = document.getElementById('hud-bpm');
@@ -57,6 +60,7 @@ const AUTO_SWITCH_SCHEMA = autoSwitchSettingsFor(visualizers);
 const APPEARANCE_SCHEMA = [{ id: 'accent', label: 'settings.appearance.accent', hint: 'settings.hints.accent', type: 'color', default: ACCENT_SWATCHES[0] }];
 let autoSwitch = null;
 let equalizer = null;
+let palette = null;
 let settingsPanel = null;
 let water = null;
 let presetBrowser = null;
@@ -243,7 +247,10 @@ function reportRestoredBackup() {
   if (!stored) return;
   sessionStorage.removeItem(RESTORED_KEY);
   const { presets, presetsSkipped } = JSON.parse(stored);
-  showStatus(() => (presetsSkipped ? t('backup.restoredWithoutPresets', { presets, skipped: presetsSkipped }) : t('backup.restored', { presets })), { onClick: () => (status.hidden = true) });
+  toasts.show(() => (presetsSkipped ? t('backup.restoredWithoutPresets', { presets, skipped: presetsSkipped }) : t('backup.restored', { presets })), {
+    kind: presetsSkipped ? 'warn' : 'ok',
+    seconds: 8,
+  });
 }
 
 function renderFrame(now) {
@@ -349,6 +356,119 @@ const keyActions = {
   ArrowLeft: () => active?.previousPreset?.(),
 };
 
+// Everything the command palette (Ctrl+K) offers, built fresh on each opening.
+function paletteCommands() {
+  const openPanel = (panel) => () => panel && !panel.open && panel.toggle();
+  const press = (key) => () => {
+    keyActions[key]?.();
+    updateHud();
+  };
+  const action = (id, run, key = null, state = null) => ({ id: `action:${id}`, group: 'actions', label: t(`palette.actions.${id}`), key, run, state });
+  const commands = [
+    action('browser', openPanel(presetBrowser), 'B'),
+    action('equalizer', openPanel(equalizer), 'E'),
+    action('settings', openPanel(settingsPanel), ','),
+    action('clip', openPanel(clipPanel), 'R'),
+    action('visconf', openPanel(visconfPanel), 'T'),
+    action('editor', openPanel(presetEditor), 'M'),
+    action('reference', openPanel(presetReference), 'N'),
+    action('nextPreset', press('ArrowRight'), '→'),
+    action('previousPreset', press('ArrowLeft'), '←'),
+    action('nextVisualizer', press('v'), 'V'),
+    action('play', press(' '), t('keys.spaceKey')),
+    action('favorite', () => presetBrowser?.toggleFavorite()),
+    action('fullscreen', press('f'), 'F'),
+    action('pin', () => document.getElementById('hud-pin').click(), null, () => settingsPanel?.pinned),
+    action('keyHints', press('?'), '?'),
+    action('hide', () => setMenusHidden(true), 'Alt'),
+    action('debug', press('d'), 'D'),
+  ].filter((command) => command.id !== 'action:favorite' || active?.presetNames);
+
+  for (const entry of settingsPanel?.commandEntries() ?? []) {
+    commands.push({
+      id: entry.id,
+      group: 'settings',
+      label: entry.label,
+      where: entry.where,
+      keywords: entry.keywords,
+      state: entry.value,
+      run: entry.toggle
+        ? () => {
+            const on = entry.toggle();
+            toasts.show(() => `${entry.label}: ${t(on ? 'palette.on' : 'palette.off')}`, { id: 'setting', kind: 'ok' });
+          }
+        : entry.reveal,
+    });
+  }
+
+  if (equalizer) {
+    commands.push({
+      id: 'eq:enabled',
+      group: 'equalizer',
+      label: t('palette.equalizerOn'),
+      keywords: 'equalizer eq',
+      state: () => equalizer.enabled,
+      run: () => {
+        equalizer.setEnabled(!equalizer.enabled);
+        toasts.show(() => `${t('palette.equalizerOn')}: ${t(equalizer.enabled ? 'palette.on' : 'palette.off')}`, { id: 'setting', kind: 'ok' });
+      },
+    });
+    for (const mode of ['curve', 'pro']) {
+      commands.push({
+        id: `eq:mode:${mode}`,
+        group: 'equalizer',
+        label: `${t('palette.equalizerMode')} ${t(`eq.modes.${mode}`)}`,
+        keywords: 'equalizer eq',
+        state: () => (equalizer.mode === mode ? t('palette.current') : null),
+        run: () => {
+          equalizer.setMode(mode);
+          if (!equalizer.open) equalizer.toggle();
+        },
+      });
+    }
+    for (const name of equalizer.presetNames) {
+      commands.push({
+        id: `eq:${name}`,
+        group: 'equalizer',
+        label: `${t('palette.equalizerPreset')} ${t(`eq.presets.${name}`)}`,
+        keywords: 'equalizer eq preset',
+        run: () => {
+          equalizer.applyPreset(name);
+          toasts.show(() => t('toast.equalizerPreset', { name: t(`eq.presets.${name}`) }), { id: 'equalizer', kind: 'ok' });
+        },
+      });
+    }
+  }
+
+  visualizers.forEach(({ id, name }, index) =>
+    commands.push({
+      id: `visualizer:${id}`,
+      group: 'visualizers',
+      label: name,
+      keywords: 'visualizer',
+      state: () => (index === activeIndex ? t('palette.current') : null),
+      run: () => activate(index),
+    }),
+  );
+
+  for (const name of active?.presetNames ?? []) {
+    const nickname = nicknames?.get(name) || '';
+    commands.push({
+      id: `preset:${name}`,
+      group: 'presets',
+      label: nickname || name,
+      keywords: nickname ? name : '',
+      state: () => (active?.presetName === name ? t('palette.current') : null),
+      run: () => {
+        active.selectPreset(name);
+        updateHud();
+        presetBrowser?.update();
+      },
+    });
+  }
+  return commands;
+}
+
 // Alt alone hides all menus until Alt or Escape shows them again. The mouse does not bring them back.
 // Open panels stay open, they are just invisible. Alt together with another key does not count.
 let menusHidden = false;
@@ -386,6 +506,12 @@ window.addEventListener('keyup', (event) => {
 window.addEventListener('blur', () => (altAlone = false)); // Alt+Tab: the key release arrives in the other window.
 
 window.addEventListener('keydown', (event) => {
+  // Ctrl+K (Cmd+K on a Mac) opens the command palette from anywhere, even from a text field.
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    palette?.toggle();
+    return;
+  }
   // Arrow keys on a slider or a select change that and not the preset.
   const isControl = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement;
   if (isControl && event.key.startsWith('Arrow')) return;
@@ -409,7 +535,7 @@ let idleTimer;
 function wake() {
   document.body.classList.remove('idle');
   clearTimeout(idleTimer);
-  if (equalizer?.open || presetBrowser?.open || presetEditor?.open || presetReference?.open || visconfPanel?.open || clipPanel?.open) return;
+  if (palette?.open || equalizer?.open || presetBrowser?.open || presetEditor?.open || presetReference?.open || visconfPanel?.open || clipPanel?.open) return;
   idleTimer = setTimeout(goIdle, HUD_IDLE_MS);
 }
 // An open dropdown would otherwise be left standing alone when the menu hides. So while a select has
@@ -444,17 +570,14 @@ function ensureAudioRunning() {
 // The tab reports playback, but only silence arrives: usually the music plays in an app or on another device
 // (Spotify Connect), sometimes copy protection. Say so instead of leaving the user in front of 0 %. The hint goes away by itself when sound arrives.
 function watchForSilence(controller) {
-  let hint = null;
   const watch = createSilenceWatch({
     readPeak: () => engine.inputPeak(),
     readTab: () => controller.send('state'),
     onSilent: (service) => {
-      hint = () => (service ? t('status.silentService', { service }) : t('status.silentTab'));
-      showStatus(hint, { onClick: () => (status.hidden = true) });
+      // Stays until sound arrives or it is closed.
+      toasts.show(() => (service ? t('status.silentService', { service }) : t('status.silentTab')), { id: 'silent', kind: 'warn', seconds: 0 });
     },
-    onSound: () => {
-      if (statusMessage === hint) status.hidden = true;
-    },
+    onSound: () => toasts.dismiss('silent'),
   });
   setInterval(() => {
     if (engine.context.state === 'running') watch.check(performance.now() / 1000);
@@ -513,6 +636,8 @@ async function start() {
     customPresets,
     nicknames,
     getVisualizer: () => active,
+    onFavorite: (name, favorite) =>
+      toasts.show(() => t(favorite ? 'toast.favoriteAdded' : 'toast.favoriteRemoved', { name: nicknames?.get(name) || name }), { id: 'favorite', kind: favorite ? 'ok' : 'info' }),
     onChange: () => {
       sidePanels?.layout();
       updateHud();
@@ -666,6 +791,16 @@ async function start() {
   });
   document.getElementById('eq-close').addEventListener('click', () => equalizer.toggle());
 
+  palette = await createCommandPalette({
+    root: document.getElementById('palette'),
+    getCommands: paletteCommands,
+    onOpenChange: (open) => {
+      document.getElementById('dock-palette').setAttribute('aria-expanded', String(open));
+      wake();
+    },
+  });
+  document.getElementById('dock-palette').addEventListener('click', () => palette.show());
+
   // Settings, equalizer, editor, reference and preset browser stand side by side on the right, from right to left.
   const settingsSheet = { element: document.getElementById('hud-menu'), isOpen: () => settingsPanel.open, close: () => settingsPanel.close() };
   const equalizerSheet = panelOf(document.getElementById('equalizer'), equalizer);
@@ -729,6 +864,12 @@ globalThis.app = {
     return clipPanel;
   },
   clipRecorder,
+  get toasts() {
+    return toasts;
+  },
+  get palette() {
+    return palette;
+  },
   get equalizer() {
     return equalizer;
   },

@@ -72,6 +72,9 @@
           </div>
         </div>
         <div id="hud-header" class="dock-tools">
+          <button id="dock-palette" class="hud-icon" type="button" aria-label="Search everything" title="Search everything (Ctrl+K)" data-i18n-aria-label="palette.open" data-i18n-title="palette.openKey" aria-expanded="false">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.250" fill="none" stroke="currentColor" stroke-width="1.500" /><path d="M10.200 10.200 13.500 13.500" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" /></svg>
+          </button>
           <button id="hud-browse" class="hud-icon" type="button" aria-label="Choose preset" title="Choose preset (B)" data-i18n-aria-label="hud.choosePreset" data-i18n-title="hud.choosePresetKey" aria-expanded="false">
             <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.500" y="2.500" width="4.500" height="4.500" rx="1" /><rect x="9" y="2.500" width="4.500" height="4.500" rx="1" /><rect x="2.500" y="9" width="4.500" height="4.500" rx="1" /><rect x="9" y="9" width="4.500" height="4.500" rx="1" /></svg>
           </button>
@@ -328,6 +331,20 @@
 
     <button id="visconf-badge" type="button" hidden title="Open the visconf editor (T)" data-i18n-title="visconf.badgeTitle"></button>
     <button id="status" hidden></button>
+    <div id="toasts" role="status" aria-live="polite"></div>
+
+    <div id="palette" hidden>
+      <div class="palette-box" role="dialog" aria-modal="true" aria-label="Search everything" data-i18n-aria-label="palette.open">
+        <label class="palette-search">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.250" fill="none" stroke="currentColor" stroke-width="1.500" /><path d="M10.200 10.200 13.500 13.500" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" /></svg>
+          <input id="palette-input" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="palette-list" placeholder="Search actions, settings and presets" data-i18n-placeholder="palette.placeholder" />
+          <kbd>Esc</kbd>
+        </label>
+        <ul id="palette-list" role="listbox"></ul>
+        <p id="palette-empty" hidden></p>
+        <p class="palette-foot" data-i18n="palette.foot">↑↓ choose · Enter run · Esc close</p>
+      </div>
+    </div>
 
     <!-- Only appears if the script never runs (it removes this element first thing). No JavaScript, so both languages. -->
     <div id="startup-failed" role="alert">
