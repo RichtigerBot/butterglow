@@ -18,6 +18,7 @@ with a 10-band equalizer you can actually hear.
   settings are remembered.
 - **Preset editor** – edit Milkdrop presets live next to the running visualizer, with syntax help and error
   messages, and save them as `.milk` files that MilkDrop 3 and projectM can read as well.
+- **Picture in picture** – `P` puts the visualizer in a small window that stays above all others, e.g. while you play.
 - **Search everything** – `Ctrl+K` finds any action, setting, equalizer preset or Milkdrop preset by a few letters;
   switches flip right there.
 - **Dock** – one bar at the bottom: play, pause and skip the tab you are listening to, see and change the preset, and
@@ -85,6 +86,7 @@ silent tab and shows a hint.
 | `,` | Settings |
 | `D` | Debug view |
 | `Alt` | Hide the overlay |
+| `P` | Picture in picture: the visualizer in a small window above all others |
 | `?` | Key hints |
 | `Ctrl+K` | Search everything: actions, settings, equalizer and presets |
 

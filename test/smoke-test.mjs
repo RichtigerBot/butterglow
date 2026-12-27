@@ -678,12 +678,48 @@ try {
   await page.keyboard.press('Escape');
   check('The dock button opens it too; the last command used comes first', recent.open && recent.item === `preset:${paletteTarget}`, JSON.stringify(recent));
 
+  // Picture in picture: P moves the picture into a small window above everything; its frames drive the loop there,
+  // keys pressed in it count, and P (or the button in the note) brings it back.
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => app.pip.open, { timeout: 5000 }).catch(() => {});
+  await sleep(500);
+  const pipState = await page.evaluate(async () => {
+    const win = app.pip.window;
+    const stage = win.document.getElementById('stage');
+    const before = app.active.presetName;
+    win.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await new Promise((done) => setTimeout(done, 300));
+    return {
+      note: getComputedStyle(document.getElementById('pip-note')).display,
+      size: [stage?.clientWidth, stage?.clientHeight, win.innerWidth, win.innerHeight],
+      presetChanged: app.active.presetName !== before,
+      pressed: document.getElementById('dock-pip').getAttribute('aria-pressed'),
+    };
+  });
+  check(
+    'P opens picture in picture: the picture fills the small window, keys there work',
+    pipState.note === 'flex' && Math.abs(pipState.size[0] - pipState.size[2]) <= 2 && pipState.presetChanged && pipState.pressed === 'true',
+    JSON.stringify(pipState),
+  );
+  await page.$eval('#pip-back', (button) => button.click());
+  await sleep(300);
+  const pipBack = await page.evaluate(() => ({
+    open: app.pip.open,
+    home: document.getElementById('stage').ownerDocument === document,
+    width: document.getElementById('stage').clientWidth,
+    note: getComputedStyle(document.getElementById('pip-note')).display,
+  }));
+  check('Bringing it back puts the picture in the big window at full size', !pipBack.open && pipBack.home && pipBack.width === 800 && pipBack.note === 'none', JSON.stringify(pipBack));
+
   // The star in the dock confirms with a small message.
   await page.$eval('#hud-favorite', (button) => button.click());
   await sleep(200);
   const favoriteToast = await page.evaluate(() => app.toasts.messages);
   await page.$eval('#hud-favorite', (button) => button.click());
   check('Favourite star answers with a small message', favoriteToast.some((text) => text.includes('Added to favourites')), JSON.stringify(favoriteToast));
+  // Messages lie above the panels; in the small test window they would cover the editor's buttons.
+  await page.evaluate(() => document.querySelectorAll('#toasts .toast-close').forEach((button) => button.click()));
+  await sleep(250);
 
   // Custom presets: custom-milk folder. A folder picker is impossible in the test, so the origin private file system is used instead.
   const OWN_NAME = 'Test - Own preset';

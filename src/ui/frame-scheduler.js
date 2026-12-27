@@ -22,22 +22,25 @@ export function createFrameScheduler(render) {
   let limit = 'vsync';
   let generation = 0; // every change ends the old loop
   let next = 0;
+  // The window whose frames drive the loop: normally this one; while the picture sits in a picture-in-picture
+  // window, that one, because Chrome slows down a window that is covered (e.g. by a game).
+  let source = window;
   const channel = new MessageChannel();
 
   function vsyncLoop(mine) {
     const step = (now) => {
       if (mine !== generation) return;
       render(now);
-      requestAnimationFrame(step);
+      source.requestAnimationFrame(step);
     };
-    requestAnimationFrame(step);
+    source.requestAnimationFrame(step);
   }
 
   function timedLoop(mine) {
     const poke = () => channel.port2.postMessage(mine);
     channel.port1.onmessage = ({ data }) => {
       if (data !== generation) return;
-      if (document.hidden) {
+      if (source.document.hidden) {
         setTimeout(poke, HIDDEN_WAIT_MS);
         return;
       }
@@ -81,5 +84,9 @@ export function createFrameScheduler(render) {
       start();
     },
     start,
+    setSource(next) {
+      source = next ?? window;
+      start();
+    },
   };
 }

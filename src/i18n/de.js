@@ -38,6 +38,7 @@ export default {
     clip: 'Clip',
     settings: 'Einstellungen',
     keys: 'Tastenhinweise',
+    pip: 'Bild im Bild',
   },
   palette: {
     open: 'Alles durchsuchen',
@@ -77,7 +78,13 @@ export default {
       keyHints: 'Tastenhinweise zeigen',
       hide: 'Menüs ausblenden',
       debug: 'Debug-Anzeige',
+      pictureInPicture: 'Bild im Bild: kleines Fenster über allem',
     },
+  },
+  pip: {
+    note: 'Der Visualizer läuft im kleinen Fenster.',
+    back: 'Zurückholen',
+    failed: 'Bild im Bild ging nicht auf: {error}',
   },
   toast: {
     equalizerPreset: 'Equalizer: {name}',
@@ -96,6 +103,8 @@ export default {
     editorKey: 'Preset-Editor (M)',
     fullscreen: 'Vollbild',
     fullscreenKey: 'Vollbild (F)',
+    pip: 'Bild im Bild',
+    pipKey: 'Bild im Bild (P)',
   },
   visualizers: {
     neonRing: 'Neon-Ring',
