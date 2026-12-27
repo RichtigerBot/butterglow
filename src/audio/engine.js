@@ -9,6 +9,13 @@ import { MAX_BANDS } from './eq-bands.js';
 
 const EQ_RAMP_SECONDS = 0.015;
 
+// Glides a value without piling up automation events: a drag sends many changes per second, each one starts from
+// where the value is right now.
+function glide(param, value, now) {
+  param.cancelAndHoldAtTime(now);
+  param.setTargetAtTime(value, now, EQ_RAMP_SECONDS);
+}
+
 // Bass boost: the bass below this frequency is split off (Linkwitz-Riley, 24 dB/octave), gently compressed and
 // raised. The rest stays unchanged. Together both parts add up to the whole signal again.
 export const BASS_BOOST_HZ = 120;
@@ -274,11 +281,11 @@ export class AudioEngine {
       if (band) {
         // The shape switches at once; frequency, width and gain glide so dragging stays click-free.
         if (filter.type !== band.type) filter.type = band.type;
-        filter.frequency.setTargetAtTime(band.frequency, now, EQ_RAMP_SECONDS);
-        filter.Q.setTargetAtTime(band.q, now, EQ_RAMP_SECONDS);
+        glide(filter.frequency, band.frequency, now);
+        glide(filter.Q, band.q, now);
       }
       const decibels = band && this.eqEnabled ? band.gain : 0;
-      filter.gain.setTargetAtTime(decibels, now, EQ_RAMP_SECONDS);
+      glide(filter.gain, decibels, now);
       return decibels;
     });
     const bassDb = this.eqEnabled ? this.bassBoost * BASS_BOOST_MAX_DB : 0;
@@ -293,7 +300,7 @@ export class AudioEngine {
     this.limitedPath.gain.setTargetAtTime(boosted ? LIMITER_TRIM : 0, now, EQ_RAMP_SECONDS);
   }
 
-  // Computes the current overall curve in dB for the display.
+  // Computes the current overall curve in dB.
   getEqResponse(frequencies, target) {
     const magnitude = new Float32Array(frequencies.length);
     const phase = new Float32Array(frequencies.length);
@@ -302,6 +309,13 @@ export class AudioEngine {
       filter.getFrequencyResponse(frequencies, magnitude, phase);
       for (let i = 0; i < target.length; i++) target[i] += 20 * Math.log10(magnitude[i]);
     }
+    this.addBassResponse(frequencies, target);
+  }
+
+  // Adds the bass boost's share in dB (without the compression, that depends on the music).
+  addBassResponse(frequencies, target) {
+    const magnitude = new Float32Array(frequencies.length);
+    const phase = new Float32Array(frequencies.length);
     // Bass boost without the compression (that depends on the music): bass part raised plus the rest.
     const bassDb = this.eqEnabled ? this.bassBoost * BASS_BOOST_MAX_DB : 0;
     if (bassDb > 0) {

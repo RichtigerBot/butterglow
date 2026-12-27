@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import {
   EQ_PRESETS,
   MAX_BANDS,
+  bandResponseDb,
   bandsFromSaved,
+  gainForHandle,
+  handleDb,
   formatHz,
   hzToPosition,
   neutralBands,
@@ -44,11 +47,30 @@ test('Values are rounded to what the panel shows', () => {
   assert.deepEqual(normalizeBand({ type: 'peaking', frequency: 181.6, gain: 2.74, q: 2.345 }), { type: 'peaking', frequency: 182, gain: 2.5, q: 2.35 });
 });
 
-test('Presets all have the same five points', () => {
+test('Presets stay within the limits and use different places', () => {
+  const places = new Set();
   for (const bands of Object.values(EQ_PRESETS)) {
-    assert.deepEqual(bands.map((band) => band.frequency), [80, 250, 1000, 4000, 10000]);
-    assert.ok(bands.every((band) => Math.abs(band.gain) <= 12));
+    assert.ok(bands.length >= 2 && bands.length <= MAX_BANDS);
+    assert.ok(bands.every((band) => Math.abs(band.gain) <= 12 && band.frequency >= 20));
+    assert.deepEqual(bands, [...bands].sort((a, b) => a.frequency - b.frequency));
+    places.add(bands.map((band) => band.frequency).join());
   }
+  assert.equal(places.size, Object.keys(EQ_PRESETS).length);
+});
+
+test('Drawn response: a bell reaches its level at its frequency, a shelf half of it, far away nothing', () => {
+  const bell = { type: 'peaking', frequency: 1000, gain: 6, q: 1 };
+  assert.ok(Math.abs(bandResponseDb(bell, 1000) - 6) < 0.01);
+  assert.ok(Math.abs(bandResponseDb(bell, 20)) < 0.1);
+  const low = { type: 'lowshelf', frequency: 100, gain: -8, q: 1 };
+  assert.ok(Math.abs(bandResponseDb(low, 100) - -4) < 0.05);
+  assert.ok(Math.abs(bandResponseDb(low, 20) - -8) < 0.5);
+  assert.ok(Math.abs(bandResponseDb(low, 5000)) < 0.1);
+  const high = { type: 'highshelf', frequency: 8000, gain: 4, q: 1 };
+  assert.ok(Math.abs(bandResponseDb(high, 8000) - 2) < 0.05);
+  assert.equal(handleDb(low), -4);
+  assert.equal(gainForHandle('lowshelf', -4), -8);
+  assert.equal(handleDb(bell), 6);
 });
 
 test('Log scale and labels', () => {

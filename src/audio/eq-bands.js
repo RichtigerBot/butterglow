@@ -14,25 +14,17 @@ export const BAND_TYPES = ['lowshelf', 'peaking', 'highshelf'];
 const LEGACY_FREQUENCIES = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const LEGACY_Q = 1.4;
 
-// The starting points: bass shelf, three bells, treble shelf.
-const LAYOUT = [
-  { type: 'lowshelf', frequency: 80 },
-  { type: 'peaking', frequency: 250 },
-  { type: 'peaking', frequency: 1000 },
-  { type: 'peaking', frequency: 4000 },
-  { type: 'highshelf', frequency: 10000 },
-];
+// The starting points: bass shelf, three bells, treble shelf, all flat.
+const band = (type, frequency, gain = 0, q = DEFAULT_Q) => ({ type, frequency, gain, q });
 
-const layout = (gains) => LAYOUT.map((band, index) => ({ ...band, gain: gains[index], q: DEFAULT_Q }));
-
-// Names: eq.presets.<id>.
+// Names: eq.presets.<id>. Each uses only the points it needs, where a sound engineer would put them.
 export const EQ_PRESETS = {
-  neutral: layout([0, 0, 0, 0, 0]),
-  moreBass: layout([6, 2, 0, 0, 0]),
-  club: layout([5, 0, -2, 2, 3]),
-  warm: layout([3, 1, 0, -2, -4]),
-  clear: layout([-2, 0, 0, 3, 4]),
-  voice: layout([-3, -1, 4, 2, -1]),
+  neutral: [band('lowshelf', 80), band('peaking', 250), band('peaking', 1000), band('peaking', 4000), band('highshelf', 10000)],
+  moreBass: [band('lowshelf', 110, 6), band('peaking', 320, -1.5, 0.9)],
+  club: [band('lowshelf', 90, 5), band('peaking', 420, -2.5, 0.8), band('peaking', 3500, 2, 0.9), band('highshelf', 9000, 3)],
+  warm: [band('lowshelf', 180, 3), band('peaking', 2500, -1, 0.7), band('highshelf', 6000, -4)],
+  clear: [band('lowshelf', 120, -2), band('peaking', 3000, 3, 0.8), band('highshelf', 10000, 4)],
+  voice: [band('lowshelf', 150, -4), band('peaking', 350, -2, 1.2), band('peaking', 2500, 4, 0.9), band('highshelf', 9000, -1)],
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -95,6 +87,54 @@ export function hzToPosition(hz) {
 
 export function positionToHz(position) {
   return MIN_HZ * (MAX_HZ / MIN_HZ) ** clamp(position, 0, 1);
+}
+
+// Response of one point in dB at a frequency, with the same formulas as the browser's BiquadFilterNode (Web Audio
+// spec, after Robert Bristow-Johnson's cookbook; shelves have a fixed slope). The panel draws with it, so the curve
+// shows exactly what is heard and follows the mouse without delay.
+export function bandResponseDb(band, hz, sampleRate = 48000) {
+  const A = 10 ** (band.gain / 40);
+  const w0 = (2 * Math.PI * Math.min(band.frequency, sampleRate / 2 - 1)) / sampleRate;
+  const cos = Math.cos(w0);
+  const sin = Math.sin(w0);
+  let b0, b1, b2, a0, a1, a2;
+  if (band.type === 'peaking') {
+    const alpha = sin / (2 * band.q);
+    [b0, b1, b2, a0, a1, a2] = [1 + alpha * A, -2 * cos, 1 - alpha * A, 1 + alpha / A, -2 * cos, 1 - alpha / A];
+  } else {
+    const root = 2 * Math.sqrt(A) * (sin / 2) * Math.SQRT2;
+    if (band.type === 'lowshelf') {
+      b0 = A * (A + 1 - (A - 1) * cos + root);
+      b1 = 2 * A * (A - 1 - (A + 1) * cos);
+      b2 = A * (A + 1 - (A - 1) * cos - root);
+      a0 = A + 1 + (A - 1) * cos + root;
+      a1 = -2 * (A - 1 + (A + 1) * cos);
+      a2 = A + 1 + (A - 1) * cos - root;
+    } else {
+      b0 = A * (A + 1 + (A - 1) * cos + root);
+      b1 = -2 * A * (A - 1 + (A + 1) * cos);
+      b2 = A * (A + 1 + (A - 1) * cos - root);
+      a0 = A + 1 - (A - 1) * cos + root;
+      a1 = 2 * (A - 1 - (A + 1) * cos);
+      a2 = A + 1 - (A - 1) * cos - root;
+    }
+  }
+  // |H(e^jw)|² with z = e^jw.
+  const w = (2 * Math.PI * hz) / sampleRate;
+  const [c1, s1, c2, s2] = [Math.cos(w), Math.sin(w), Math.cos(2 * w), Math.sin(2 * w)];
+  const numerator = (b0 + b1 * c1 + b2 * c2) ** 2 + (b1 * s1 + b2 * s2) ** 2;
+  const denominator = (a0 + a1 * c1 + a2 * c2) ** 2 + (a1 * s1 + a2 * s2) ** 2;
+  return 10 * Math.log10(numerator / denominator);
+}
+
+// Where a point's handle sits: on its own curve. A bell reaches its full level at its frequency, a shelf half of it
+// (its full level lies beyond, on the flat part).
+export function handleDb(band) {
+  return band.type === 'peaking' ? band.gain : band.gain / 2;
+}
+
+export function gainForHandle(type, decibels) {
+  return type === 'peaking' ? decibels : decibels * 2;
 }
 
 export function formatHz(hz) {

@@ -8,7 +8,10 @@ import {
   MAX_DB,
   MAX_Q,
   MIN_Q,
+  bandResponseDb,
   bandsFromSaved,
+  gainForHandle,
+  handleDb,
   formatDb,
   formatHz,
   hzToPosition,
@@ -56,10 +59,17 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
 
   const curveFrequencies = Float32Array.from({ length: CURVE_POINTS }, (_, i) => positionToHz(i / (CURVE_POINTS - 1)));
   const curve = new Float32Array(CURVE_POINTS);
-  const single = new Float32Array(CURVE_POINTS);
-  const phase = new Float32Array(CURVE_POINTS);
-  // An unconnected filter that only draws the chosen point's share; the order in the engine does not matter.
-  const preview = engine.context.createBiquadFilter();
+  // Each point's own curve, computed from the panel's values (same formulas as the browser's filters), so the drawing
+  // follows the mouse at once instead of the filters gliding behind it.
+  let bandCurves = [];
+  let curvesFor = null;
+  const sampleRate = engine.context.sampleRate;
+
+  function updateCurves() {
+    if (curvesFor === bands) return;
+    bandCurves = bands.map((band) => Float32Array.from(curveFrequencies, (hz) => bandResponseDb(band, hz, sampleRate)));
+    curvesFor = bands;
+  }
 
   const presetButtons = Object.keys(EQ_PRESETS).map((name) => {
     const button = document.createElement('button');
@@ -132,7 +142,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
 
   function changeSelected(change) {
     if (!bands[selected]) return;
-    bands[selected] = normalizeBand({ ...bands[selected], ...change });
+    bands = bands.map((band, index) => (index === selected ? normalizeBand({ ...band, ...change }) : band));
     applyBands();
   }
 
@@ -146,7 +156,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
   function addBand(frequency, gain) {
     if (bands.length >= MAX_BANDS) return;
     const band = normalizeBand({ type: typeForFrequency(frequency), frequency, gain, q: DEFAULT_Q });
-    bands.push(band);
+    bands = [...bands, band];
     selected = bands.length - 1;
     resort();
     applyBands();
@@ -154,7 +164,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
 
   function removeBand(index) {
     if (!bands[index]) return;
-    bands.splice(index, 1);
+    bands = bands.filter((_, other) => other !== index);
     selected = -1;
     hovered = -1;
     applyBands();
@@ -204,7 +214,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     let found = -1;
     let best = HIT_RADIUS;
     bands.forEach((band, index) => {
-      const distance = Math.hypot(xOf(band.frequency) - x, yOf(band.gain) - y);
+      const distance = Math.hypot(xOf(band.frequency) - x, yOf(handleDb(band)) - y);
       if (distance <= best) {
         best = distance;
         found = index;
@@ -220,7 +230,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     if (selected >= 0) {
       const band = bands[selected];
       // Keeps the offset, so the point does not jump to the mouse.
-      drag = { id: event.pointerId, dx: xOf(band.frequency) - position.x, dy: yOf(band.gain) - position.y };
+      drag = { id: event.pointerId, dx: xOf(band.frequency) - position.x, dy: yOf(handleDb(band)) - position.y };
       canvas.setPointerCapture(event.pointerId);
     }
     canvas.focus({ preventScroll: true });
@@ -231,7 +241,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     const position = pointerPosition(event);
     if (drag?.id === event.pointerId && bands[selected]) {
       // Shift moves only up and down, for changing the level without shifting the frequency.
-      const change = { gain: dbAt(position.y + drag.dy) };
+      const change = { gain: gainForHandle(bands[selected].type, dbAt(position.y + drag.dy)) };
       if (!event.shiftKey) change.frequency = hzAt(position.x + drag.dx);
       changeSelected(change);
       return;
@@ -256,15 +266,17 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     const position = pointerPosition(event);
     const index = bandAt(position);
     if (index >= 0) removeBand(index);
-    else addBand(hzAt(position.x), dbAt(position.y));
+    else {
+      const frequency = hzAt(position.x);
+      addBand(frequency, gainForHandle(typeForFrequency(frequency), dbAt(position.y)));
+    }
   });
 
-  // Mouse wheel over a point (or anywhere, for the chosen point) makes the bell narrower or wider.
+  // Mouse wheel over a bell makes it narrower or wider. Elsewhere the wheel scrolls the panel as usual.
   canvas.addEventListener(
     'wheel',
     (event) => {
-      const index = bandAt(pointerPosition(event));
-      const target = index >= 0 ? index : selected;
+      const target = bandAt(pointerPosition(event));
       if (!bands[target] || bands[target].type !== 'peaking') return;
       event.preventDefault();
       selected = target;
@@ -359,27 +371,33 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
   }
 
   function drawCurve(ratio, accent) {
-    engine.getEqResponse(curveFrequencies, curve);
+    updateCurves();
+    curve.fill(0);
+    if (enabled) for (const values of bandCurves) for (let i = 0; i < CURVE_POINTS; i++) curve[i] += values[i];
+    engine.addBassResponse(curveFrequencies, curve);
     const zero = yOf(0) * ratio;
 
-    // The chosen point's own share, as a soft area.
-    const band = bands[selected];
-    if (band && enabled) {
-      preview.type = band.type;
-      preview.frequency.value = band.frequency;
-      preview.Q.value = band.q;
-      preview.gain.value = band.gain;
-      preview.getFrequencyResponse(curveFrequencies, single, phase);
-      for (let i = 0; i < CURVE_POINTS; i++) single[i] = 20 * Math.log10(single[i]);
-      tracePath(single, ratio);
-      context.lineTo(canvas.width, zero);
-      context.lineTo(0, zero);
-      context.closePath();
-      context.fillStyle = accent;
-      context.globalAlpha = 0.16;
-      context.fill();
+    // Every point's own curve as a thin line, the chosen one as a soft area: shows why the sum looks as it does.
+    context.lineWidth = 1 * ratio;
+    bandCurves.forEach((values, index) => {
+      tracePath(values, ratio);
+      if (index === selected && enabled) {
+        context.strokeStyle = accent;
+        context.globalAlpha = 0.7;
+        context.stroke();
+        context.lineTo(canvas.width, zero);
+        context.lineTo(0, zero);
+        context.closePath();
+        context.fillStyle = accent;
+        context.globalAlpha = 0.16;
+        context.fill();
+      } else {
+        context.strokeStyle = enabled ? accent : 'rgb(255 255 255 / 50%)';
+        context.globalAlpha = 0.28;
+        context.stroke();
+      }
       context.globalAlpha = 1;
-    }
+    });
 
     context.strokeStyle = enabled ? accent : 'rgb(255 255 255 / 40%)';
     context.lineWidth = 2.5 * ratio;
@@ -394,7 +412,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
     context.textBaseline = 'middle';
     bands.forEach((band, index) => {
       const x = xOf(band.frequency) * ratio;
-      const y = yOf(band.gain) * ratio;
+      const y = yOf(handleDb(band)) * ratio;
       const active = index === selected;
       context.beginPath();
       context.arc(x, y, (active || index === hovered ? 9 : 8) * ratio, 0, Math.PI * 2);

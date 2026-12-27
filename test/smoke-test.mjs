@@ -1767,7 +1767,8 @@ try {
   const bassCurve = await page.evaluate(() => {
     const frequencies = Float32Array.from([40, 1000]);
     const response = new Float32Array(2);
-    app.engine.getEqResponse(frequencies, response);
+    // Only the bass boost's share; the preset's own points come on top.
+    app.engine.addBassResponse(frequencies, response);
     return { boost: app.engine.bassBoost, at40: +response[0].toFixed(1), label: document.querySelector('#eq-bass output').textContent };
   });
   check('Bass boost slider works and shows in the curve', bassCurve.boost === 0.6 && bassCurve.label === '60 %' && bassCurve.at40 > 4, JSON.stringify(bassCurve));
@@ -1777,7 +1778,7 @@ try {
   await page.waitForFunction(() => document.getElementById('hud-title').textContent === 'Milkdrop', { timeout: 30000 });
   const restored = await page.evaluate(() => app.engine.eqBands.map((band) => band.gain));
   const restoredBass = await page.evaluate(() => app.engine.bassBoost);
-  check('Settings survive reloading, including bass boost', restored.join() === '-3,-1,4,2,-1' && restoredBass === 0.6, `${restored.join(' ')} · Bass ${restoredBass}`);
+  check('Settings survive reloading, including bass boost', restored.join() === '-4,-2,4,-1' && restoredBass === 0.6, `${restored.join(' ')} · Bass ${restoredBass}`);
   await page.keyboard.press('e');
   await page.click('#eq-enabled');
   await sleep(200);
