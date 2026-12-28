@@ -24,7 +24,8 @@ const TABS = [
   { id: 'general', icon: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.800 1.900 1.800 10.100 0 12M8 2c-1.800 1.900-1.800 10.100 0 12"/>' },
 ];
 
-export const ACCENT_SWATCHES = ['#ff4fd8', '#a78bfa', '#4f8bff', '#4fd8ff', '#3ee0a1', '#ffd84f', '#ff9a4f', '#ff4f6d', '#e9e6f2'];
+// The first one is the default: a soft white that lets the visualizer's colours stand out.
+export const ACCENT_SWATCHES = ['#e9e6f2', '#ff4fd8', '#a78bfa', '#4f8bff', '#4fd8ff', '#3ee0a1', '#ffd84f', '#ff9a4f', '#ff4f6d'];
 
 export function defaultsOf(schema) {
   return Object.fromEntries(schema.map(({ id, default: value }) => [id, value]));
