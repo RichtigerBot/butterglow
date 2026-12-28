@@ -4,7 +4,7 @@ ButterGlow turns the music playing in a browser tab into a light show. It is a C
 tab's audio, analyses it in real time and drives classic Milkdrop presets and its own visualizers with it, together
 with an equalizer you can actually hear.
 
-![ButterGlow with the settings menu, the preset editor and the reference view open over a Milkdrop preset](docs/images/preview.webp)
+![ButterGlow with the settings on the left, the equalizer curve on the right and the dock at the bottom, over a Milkdrop preset](docs/images/preview.webp)
 
 ## Features
 
