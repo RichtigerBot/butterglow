@@ -2,9 +2,11 @@
 
 ButterGlow turns the music playing in a browser tab into a light show. It is a Chrome extension that captures the
 tab's audio, analyses it in real time and drives classic Milkdrop presets and its own visualizers with it, together
-with an equalizer you can actually hear.
+with an equalizer casual users and pros can work with.
 
-![ButterGlow with the settings on the left, the equalizer curve on the right and the dock at the bottom, over a Milkdrop preset](docs/images/preview.webp)
+![ButterGlow with the settings on the left, the equalizer curve on the right and the dock at the bottom, over a Milkdrop preset](docs/images/preview_visconf.webp)
+
+[See more Screenshots](docs/images/)
 
 ## Features
 
@@ -94,6 +96,13 @@ silent tab and shows a hint.
 | `P` | Picture in picture: the visualizer in a small window above all others |
 | `?` | Key hints |
 | `Ctrl+K` | Search everything: actions, settings, equalizer and presets |
+
+
+## Contact
+
+If you have any questions or feedback about butterglow, feel free to reach out!
+
+Discord: `RichtigerBot`
 
 ## Development
 
