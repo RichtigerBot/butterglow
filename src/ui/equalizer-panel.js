@@ -552,7 +552,7 @@ export async function createEqualizerPanel({ root, engine, onVisibilityChange })
         canvas.height = height;
       }
       const style = getComputedStyle(canvas);
-      const accent = style.getPropertyValue('--accent').trim() || '#ff4fd8';
+      const accent = style.getPropertyValue('--accent').trim() || '#e9e6f2';
       const ink = style.getPropertyValue('--accent-ink').trim() || '#fff';
       context.clearRect(0, 0, width, height);
       drawSpectrum(frequency, width, height);

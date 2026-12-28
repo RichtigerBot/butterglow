@@ -2,7 +2,7 @@
   color-scheme: dark;
   font-family: system-ui, sans-serif;
   /* Design tokens. --accent and --accent-ink are set from the settings (Appearance › Accent colour). */
-  --accent: #ff4fd8;
+  --accent: #e9e6f2;
   --accent-ink: #0b0914;
   --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
   --glass: rgb(14 12 22 / 78%);

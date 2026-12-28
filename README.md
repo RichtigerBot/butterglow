@@ -2,7 +2,7 @@
 
 ButterGlow turns the music playing in a browser tab into a light show. It is a Chrome extension that captures the
 tab's audio, analyses it in real time and drives classic Milkdrop presets and its own visualizers with it, together
-with a 10-band equalizer you can actually hear.
+with an equalizer you can actually hear.
 
 ![ButterGlow with the settings menu, the preset editor and the reference view open over a Milkdrop preset](docs/images/preview.webp)
 
@@ -46,7 +46,11 @@ ButterGlow is not in the Chrome Web Store yet. It is installed as an unpacked ex
 4. Play music in any tab and click the ButterGlow icon in the toolbar.
 
 To update, extract the new release into the same folder and click the reload button on ButterGlow's card in
-`chrome://extensions`. Settings, favourites and collections are kept as long as the folder stays the same.
+`chrome://extensions`. Settings, favourites and collections are kept.
+
+**Updating from 0.1.x:** since 0.2.0 ButterGlow has a fixed extension ID, so Chrome treats it as a new extension once.
+Before updating, save a backup in the old version (**General › Backup › Save everything**), then read it in the new
+one. Your presets folder may ask for access again.
 
 ### From source
 
